@@ -1,80 +1,102 @@
 # Rainwater Harvesting Management System
 
-A desktop application to record rainwater harvesting installations, estimate water collection, and monitor stored water for different buildings.
-It supports **SDG 6 – Clean Water and Sanitation**.
+A Java desktop application to record rainwater harvesting installations, estimate how much water they collect, and monitor stored and used water for different buildings.
 
-## Current status: Phase 1 (database setup)
-
-Implemented:
-- SQLite database connection with foreign-key enforcement.
-- Automatic creation of five database tables.
-- A `Main` class that initialises the database and prints a check (tables found, foreign keys on).
-
-Not implemented yet: the Swing interface, DAOs, services and all application features.
+## SDG 6 – Clean Water and Sanitation
+Rainwater harvesting reduces pressure on groundwater and mains supply. The application helps a school, library or housing society see how much rain its roofs can supply, how full its tanks are, how much water is **lost to overflow** (a sign that the tank is too small) and how the water is used. That makes it easier to plan tank sizes and cut wasteful use of treated water.
 
 ## Technology
 - Java 21
-- Swing (planned for the user interface, not built yet)
-- SQLite with JDBC (driver: `lib/sqlite-jdbc-3.55.0.0.jar`)
+- Java Swing (user interface)
+- SQLite database with JDBC (`lib/sqlite-jdbc-3.55.0.0.jar`, included in the repository)
 - VS Code, no Maven/Gradle
+
+## Features
+- **Dashboard** – buildings, active installations, total estimated collection, current storage, water consumed and overflow, plus the status of every tank.
+- **Buildings** – add, view, edit and delete (name, address, roof area). Deleting asks for confirmation.
+- **Installations** – register a tank on a building with capacity, runoff coefficient (0–1], installation date and status (ACTIVE/INACTIVE); edit and delete.
+- **Rainfall & collection** – record rainfall for an active installation. The estimate is shown live while typing:
+  `Collected (L) = Rainfall (mm) × Roof area (m²) × Runoff coefficient`
+  (200 m², 50 mm, 0.8 → 8,000 L).
+- **Storage monitoring** – current level, remaining capacity and a full history for each tank. Water that does not fit is counted as **overflow**; a tank never exceeds its capacity.
+- **Water usage** – record withdrawals (date, litres, purpose such as Gardening, Cleaning, Toilet flushing, or your own text). A withdrawal larger than the stored water is refused.
+- **Reports** (with optional From/To date filters) – building-wise collection, monthly collection, water consumption, overflow, and tank utilisation.
+- Input validation with clear messages, confirmation before deleting, and confirmation messages after saving.
+
+How the water balance works: every rainfall or withdrawal is saved together with a **new** storage record in one database transaction. Records are never overwritten, so the history is kept and
+`collected − overflow − consumed = currently stored`.
 
 ## Project structure
 ```
 RainwaterHarvestingSystem/
 ├── src/com/rainwater/
-│   ├── Main.java                  Entry point; initialises the database
-│   ├── model/                     Data classes (empty for now)
-│   ├── dao/                       Database access code (empty for now)
-│   ├── service/                   Business logic (empty for now)
-│   ├── ui/                        Swing windows (empty for now)
-│   └── util/
-│       ├── DatabaseConnection.java    Opens connections, turns on foreign keys
-│       └── DatabaseInitializer.java   Creates the tables
-├── lib/        SQLite JDBC driver jar (kept in the repository)
-├── bin/        Compiled .class files (generated, git-ignored)
-├── data/       SQLite database file (generated, git-ignored)
-├── docs/       Notes and report material
-└── .vscode/    VS Code Java settings
+│   ├── Main.java                    Entry point: initialises the database, opens the window
+│   ├── model/                       Data classes (Building, Installation, RainfallRecord,
+│   │                                StorageRecord, WaterRecord, ReportTable)
+│   ├── dao/                         All SQL (JDBC, prepared statements)
+│   │                                BuildingDao, InstallationDao, RainfallDao, StorageDao,
+│   │                                WaterDao, ReportDao
+│   ├── service/                     Business rules, validation, calculations, transactions
+│   │                                Building/Installation/Rainfall/Storage/WaterUsage/
+│   │                                Dashboard/ReportService, Validation, Db, ServiceException
+│   ├── ui/                          Swing screens (MainFrame + one panel per screen)
+│   └── util/                        DatabaseConnection, DatabaseInitializer
+├── lib/        SQLite JDBC driver (kept in the repository)
+├── test/       AppTests.java – self-checking test program (see docs/testing.md)
+├── bin/        Compiled classes (generated, git-ignored)
+├── data/       rainwater.db (generated, git-ignored)
+└── docs/       user-guide.md, testing.md
 ```
+Flow: `ui → service → dao → model`. The UI never runs SQL; services validate input and decide when a transaction starts; DAOs only contain SQL.
 
 ## Database tables
-The database file `data/rainwater.db` is **created automatically** the first time the application runs. The `data/` folder is created too if it is missing.
+Created automatically in `data/rainwater.db` on first start (existing data is never dropped).
 
 | Table | Purpose |
 |---|---|
-| `building` | A building with its name, address and roof area (m²). |
-| `installation` | A harvesting system on a building: tank capacity, runoff coefficient, install date and status (`ACTIVE`/`INACTIVE`). |
-| `rainfall_record` | Rainfall (mm) on a date for an installation, and the estimated litres collected. |
-| `storage_record` | A reading of the litres stored in the tank on a date. Each reading is a new row, so history is kept. |
-| `water_record` | A withdrawal of water from the tank: date, litres used and purpose. Rows are only added, so history is kept. |
+| `building` | Name (unique), address, roof area (m²). |
+| `installation` | Tank on a building: capacity (L), runoff coefficient, install date, status. FK → `building`. |
+| `rainfall_record` | Rainfall (mm) on a date, estimated collected litres and `overflow_liters`. FK → `installation`. |
+| `storage_record` | Tank level (L) after each change, with a `note`. The newest row is the current level. FK → `installation`. |
+| `water_record` | A withdrawal: date, litres, purpose. FK → `installation`. |
 
-`installation` refers to `building`; the other three tables refer to `installation`. Foreign keys are enforced, and deleting a parent row also deletes its child rows.
+Foreign keys are enforced and use `ON DELETE CASCADE`: deleting a building removes its installations and their records. `overflow_liters` and `note` were added in Phase 2 by a safe `ALTER TABLE … ADD COLUMN` migration that runs at startup, so databases created in Phase 1 keep all their data.
+
+## Setup
+1. Install JDK 21 (check with `java -version`) and, optionally, the VS Code "Extension Pack for Java".
+2. Nothing else: the SQLite JDBC jar is already in `lib/`.
 
 ## Compile and run
-Run these commands from the project root folder (the path to `data/` is relative).
+Run from the project root folder (the database path `data/rainwater.db` is relative).
 
-PowerShell:
+**PowerShell**
 ```powershell
+New-Item -ItemType Directory -Force bin | Out-Null
 javac -d bin -cp "lib/*" (Get-ChildItem -Recurse src -Filter *.java).FullName
 java -cp "bin;lib/*" com.rainwater.Main
 ```
 
-Git Bash on Windows (same `;` separator):
+**Git Bash (Windows)**
 ```bash
+mkdir -p bin
 javac -d bin -cp "lib/*" $(find src -name '*.java')
 java -cp "bin;lib/*" com.rainwater.Main
 ```
-On Linux/macOS, use `:` instead of `;` in the classpath.
+On Linux/macOS use `:` instead of `;` in the classpath. In VS Code you can also open `Main.java` and press **Run**.
 
-Expected output:
+## Demo data (optional)
+For presentations, `com.rainwater.DemoDataSeeder` fills the local database with sample buildings (named `DEMO - ...`), installations, rainfall, storage history and water usage. It is never run automatically. From the project root, after compiling:
 ```
-Database initialised.
-Foreign keys enabled: true
-Tables:
-  - building
-  - installation
-  - rainfall_record
-  - storage_record
-  - water_record
+java -cp "bin;lib/*" com.rainwater.DemoDataSeeder
 ```
-Running it again is safe: existing tables and data are kept.
+It uses the normal services, so every record follows the usual rules. It never deletes or changes anything, and running it again skips demo buildings that already exist. The database file stays git-ignored.
+
+## Tests
+`test/com/rainwater/AppTests.java` checks the business logic against a temporary database. See [docs/testing.md](docs/testing.md) for the commands and what is covered.
+
+## Known limitations
+- Dates are typed as text (`yyyy-MM-dd`); there is no calendar picker.
+- Rainfall and withdrawal records cannot be edited or deleted individually, to keep the history reliable (delete the installation to remove its records).
+- Records must be entered in date order for each tank, and not before the installation date or in the future.
+- Rainfall must be entered per installation; there is no weather data import and no export of reports.
+- Single-user desktop application; the database is a local file.

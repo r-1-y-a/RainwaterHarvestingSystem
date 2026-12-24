@@ -1,47 +1,37 @@
 package com.rainwater;
 
-import com.rainwater.util.DatabaseConnection;
+import com.rainwater.ui.MainFrame;
 import com.rainwater.util.DatabaseInitializer;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import java.sql.SQLException;
-import java.sql.Statement;
 
 /**
  * Application entry point.
- * For now it only initialises the database and prints a check.
- * Later it will also launch the Swing interface.
+ * 1. Creates the database and tables if needed (existing data is kept).
+ * 2. Opens the Swing window.
  */
 public class Main {
 
     public static void main(String[] args) {
         try {
             DatabaseInitializer.initialize();
-            System.out.println("Database initialised.");
-            printDatabaseCheck();
         } catch (SQLException e) {
-            System.err.println("Database error: " + e.getMessage());
+            System.err.println("Could not initialise the database: " + e.getMessage());
+            JOptionPane.showMessageDialog(null, "Could not initialise the database:\n" + e.getMessage(),
+                    "Startup error", JOptionPane.ERROR_MESSAGE);
+            return;
         }
-    }
 
-    /** Temporary test code: lists the tables and shows whether foreign keys are enforced. */
-    private static void printDatabaseCheck() throws SQLException {
-        try (Connection connection = DatabaseConnection.getConnection();
-             Statement statement = connection.createStatement()) {
-
-            try (ResultSet rs = statement.executeQuery("PRAGMA foreign_keys")) {
-                System.out.println("Foreign keys enabled: " + (rs.getInt(1) == 1));
+        SwingUtilities.invokeLater(() -> {
+            try {
+                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+            } catch (Exception e) {
+                // Not important: Swing's default look is used instead.
             }
-
-            System.out.println("Tables:");
-            try (ResultSet rs = statement.executeQuery(
-                    "SELECT name FROM sqlite_master WHERE type = 'table' "
-                            + "AND name NOT LIKE 'sqlite_%' ORDER BY name")) {
-                while (rs.next()) {
-                    System.out.println("  - " + rs.getString("name"));
-                }
-            }
-        }
+            new MainFrame().setVisible(true);
+        });
     }
 }

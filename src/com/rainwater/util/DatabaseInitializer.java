@@ -1,6 +1,7 @@
 package com.rainwater.util;
 
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
@@ -88,6 +89,36 @@ public class DatabaseInitializer {
             statement.execute(CREATE_RAINFALL_RECORD);
             statement.execute(CREATE_STORAGE_RECORD);
             statement.execute(CREATE_WATER_RECORD);
+            migrate(connection);
+        }
+    }
+
+    /**
+     * Phase 2 additions to databases created in Phase 1. Columns are only ADDED, never
+     * dropped, so existing data is kept. Safe to run on every start.
+     */
+    private static void migrate(Connection connection) throws SQLException {
+        // Water that did not fit in the tank when this rainfall was recorded.
+        addColumnIfMissing(connection, "rainfall_record", "overflow_liters", "REAL NOT NULL DEFAULT 0");
+        // Short text explaining why the storage level changed, e.g. "Rainfall +8,000.00 L".
+        addColumnIfMissing(connection, "storage_record", "note", "TEXT");
+    }
+
+    private static void addColumnIfMissing(Connection connection, String table, String column,
+                                           String definition) throws SQLException {
+        boolean exists = false;
+        try (Statement statement = connection.createStatement();
+             ResultSet rs = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (rs.next()) {
+                if (column.equalsIgnoreCase(rs.getString("name"))) {
+                    exists = true;
+                }
+            }
+        }
+        if (!exists) {
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition);
+            }
         }
     }
 }

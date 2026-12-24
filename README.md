@@ -30,19 +30,21 @@ How the water balance works: every rainfall or withdrawal is saved together with
 ```
 RainwaterHarvestingSystem/
 ├── src/com/rainwater/
-│   ├── Main.java                    Entry point: initialises the database, opens the window
+│   ├── Main.java                    Entry point: initialises the database, loads demo data on
+│   │                                first launch, opens the window
+│   ├── DemoDataSeeder.java          The demo records (first launch, or run by hand)
 │   ├── model/                       Data classes (Building, Installation, RainfallRecord,
 │   │                                StorageRecord, WaterRecord, ReportTable)
 │   ├── dao/                         All SQL (JDBC, prepared statements)
 │   │                                BuildingDao, InstallationDao, RainfallDao, StorageDao,
-│   │                                WaterDao, ReportDao
+│   │                                WaterDao, ReportDao, AppStateDao (first-run marker)
 │   ├── service/                     Business rules, validation, calculations, transactions
 │   │                                Building/Installation/Rainfall/Storage/WaterUsage/
-│   │                                Dashboard/ReportService, Validation, Db, ServiceException
+│   │                                Dashboard/Report/FirstRunService, Validation, Db, ServiceException
 │   ├── ui/                          Swing screens (MainFrame + one panel per screen)
 │   └── util/                        DatabaseConnection, DatabaseInitializer
 ├── lib/        SQLite JDBC driver (kept in the repository)
-├── test/       AppTests.java – self-checking test program (see docs/testing.md)
+├── test/       AppTests.java, FirstRunTests.java – self-checking test programs (docs/testing.md)
 ├── bin/        Compiled classes (generated, git-ignored)
 ├── data/       rainwater.db (generated, git-ignored)
 └── docs/       user-guide.md, testing.md
@@ -50,7 +52,7 @@ RainwaterHarvestingSystem/
 Flow: `ui → service → dao → model`. The UI never runs SQL; services validate input and decide when a transaction starts; DAOs only contain SQL.
 
 ## Database tables
-Created automatically in `data/rainwater.db` on first start (existing data is never dropped).
+Created automatically in `data/rainwater.db` on first start (existing data is never dropped). The first-run marker uses SQLite's built-in `user_version`, so it needs no extra table.
 
 | Table | Purpose |
 |---|---|
@@ -84,15 +86,21 @@ java -cp "bin;lib/*" com.rainwater.Main
 ```
 On Linux/macOS use `:` instead of `;` in the classpath. In VS Code you can also open `Main.java` and press **Run**.
 
-## Demo data (optional)
-For presentations, `com.rainwater.DemoDataSeeder` fills the local database with sample buildings (named `DEMO - ...`), installations, rainfall, storage history and water usage. It is never run automatically. From the project root, after compiling:
+## Demo data (loaded automatically on first launch)
+The first time the application starts on a computer, it creates `data/rainwater.db` and fills it with sample data, so every screen already shows meaningful content: 3 buildings named `DEMO - ...` (Academic Block, Library Building, Residential Block), 4 installations, 10 rainfall records, 17 storage records and 7 water withdrawals (June to November 2026). The records are ordinary application records and can be edited or deleted like any other. The same data is used by `DemoDataSeeder`.
+
+- **Only once:** a marker in the database file (SQLite `user_version`) remembers that the first-run check was done. Later launches never add demo data again, even if you delete all the demo records.
+- **Only on an empty database:** if the database already contains any data, nothing is added. Nothing is ever deleted, reset or overwritten.
+- **All or nothing:** the demo data and the marker are saved in one transaction. If setup fails or the program is closed or crashes during it, nothing is saved and the next launch tries again. A failure is reported in the console and does not stop the application.
+- **Not in Git:** the database file is ignored by `.gitignore` (`data/*.db`), so each person who clones the repository gets their own fresh database with the demo data.
+
+To start again from the demo data, close the application and delete `data/rainwater.db` (this removes all your data); the next launch recreates it. You can also add any missing demo buildings to an existing database by hand, from the project folder, after compiling:
 ```
 java -cp "bin;lib/*" com.rainwater.DemoDataSeeder
 ```
-It uses the normal services, so every record follows the usual rules. It never deletes or changes anything, and running it again skips demo buildings that already exist. The database file stays git-ignored.
 
 ## Tests
-`test/com/rainwater/AppTests.java` checks the business logic against a temporary database. See [docs/testing.md](docs/testing.md) for the commands and what is covered.
+`test/com/rainwater/AppTests.java` checks the business logic and `FirstRunTests.java` the automatic demo data, both against temporary databases. See [docs/testing.md](docs/testing.md) for the commands and what is covered.
 
 ## Known limitations
 - Dates are typed as text (`yyyy-MM-dd`); there is no calendar picker.

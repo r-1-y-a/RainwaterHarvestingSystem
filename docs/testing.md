@@ -27,5 +27,18 @@ Set-Location $p
 - **restart**: the data written by `fresh` is still correct after a new start of the program.
 - **migrate**: a Phase 1 database (old schema with rows) is upgraded without losing data and keeps working.
 
+## First-run demo data (`FirstRunTests`)
+Same rule: run it from an empty temporary folder. Modes:
+- `inproc` – injected failures leave no partial data; a retry seeds everything; a second call adds nothing; demo data is not re-added after the user deletes everything.
+- `halt` – kills the whole program in the middle of the first-run seeding (a simulated crash). Afterwards `expect 0 0 0 0 0 0` must pass and the next real launch of `Main` must load the data.
+- `makeuser` – prepares a database that already contains a user-made building (launching `Main` must add nothing).
+- `expect b i r s w v` – checks the row counts and the `user_version` marker straight from the file. The complete demo data is `expect 3 4 10 17 7 1`.
+
+Example (from an empty folder, after compiling; `Main` opens the window, close it to continue):
+```
+java -cp "<project>\bin;<project>\lib\*" com.rainwater.Main
+java -cp "<tests>;<project>\bin;<project>\lib\*" com.rainwater.FirstRunTests expect 3 4 10 17 7 1
+```
+
 ## Not covered by this program
 The Swing screens are not part of `AppTests`. They were exercised separately with a throw-away script that filled in forms, clicked buttons and answered dialogs on the real screens. That script is not part of the repository.

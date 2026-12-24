@@ -3,6 +3,7 @@ package com.rainwater;
 import com.rainwater.model.Building;
 import com.rainwater.model.Installation;
 import com.rainwater.service.BuildingService;
+import com.rainwater.service.FirstRunService;
 import com.rainwater.service.InstallationService;
 import com.rainwater.service.RainfallService;
 import com.rainwater.service.ServiceException;
@@ -13,10 +14,16 @@ import com.rainwater.util.DatabaseInitializer;
 import java.io.File;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
- * Optional tool that fills the database with sample data for a demonstration.
- * It is NOT run by the application; start it yourself:
+ * Sample data for demonstrations. It is used in two ways:
+ *
+ * 1. Automatically on the FIRST launch of the application on an empty database
+ *    (see seedOnFirstRun, called from Main). The demo data and a "first run done" marker are saved
+ *    in one transaction, so an error or interruption leaves nothing behind and the next launch retries.
+ *    If the database already holds data, or the first-run check was done before, nothing is added.
+ * 2. Manually, from the project folder:
  *
  *     java -cp "bin;lib/*" com.rainwater.DemoDataSeeder
  *
@@ -26,6 +33,7 @@ import java.util.List;
  * - Demo buildings are named "DEMO - ...". A building that already exists is skipped together
  *   with its installations and records, so running the seeder again adds nothing new.
  * - Nothing is ever deleted or changed.
+ * - The whole seeding is atomic: either all demo records are saved, or none.
  */
 public class DemoDataSeeder {
 
@@ -80,6 +88,15 @@ public class DemoDataSeeder {
     private final RainfallService rainfall = new RainfallService();
     private final WaterUsageService usage = new WaterUsageService();
 
+    /**
+     * Called by Main at every start. Adds the demo data only on the first launch with an empty
+     * database; otherwise does nothing. log receives one line per step (may be a no-op).
+     */
+    public static FirstRunService.Outcome seedOnFirstRun(Consumer<String> log) throws ServiceException {
+        return new FirstRunService().initializeOnce(() -> new DemoDataSeeder().run(log));
+    }
+
+    /** Manual run from the command line (adds any missing demo buildings, never duplicates). */
     public static void main(String[] args) {
         // The database path is relative, so the seeder must be started from the project folder.
         if (!new File("data").isDirectory()) {
@@ -89,23 +106,23 @@ public class DemoDataSeeder {
         try {
             DatabaseInitializer.initialize();
             System.out.println("Database: " + new File("data/rainwater.db").getAbsolutePath());
-            new DemoDataSeeder().run();
+            new FirstRunService().runAtomically(() -> new DemoDataSeeder().run(System.out::println));
         } catch (SQLException | ServiceException e) {
-            System.err.println("Seeding stopped: " + e.getMessage());
+            System.err.println("Seeding stopped, nothing was saved: " + e.getMessage());
         }
     }
 
-    private void run() throws ServiceException {
+    private void run(Consumer<String> log) throws ServiceException {
         int created = 0;
         for (BuildingPlan plan : PLANS) {
             if (exists(plan.name())) {
-                System.out.println("Skipped (already exists): " + plan.name());
+                log.accept("Skipped (already exists): " + plan.name());
                 continue;
             }
-            seed(plan);
+            seed(plan, log);
             created++;
         }
-        System.out.println(created == 0
+        log.accept(created == 0
                 ? "\nNothing to do: the demo data is already in the database."
                 : "\nDone: " + created + " demo building(s) created.");
     }
@@ -119,8 +136,8 @@ public class DemoDataSeeder {
         return false;
     }
 
-    private void seed(BuildingPlan plan) throws ServiceException {
-        System.out.println("\n" + plan.name());
+    private void seed(BuildingPlan plan, Consumer<String> log) throws ServiceException {
+        log.accept("\n" + plan.name());
         buildings.add(plan.name(), plan.address(), plan.roofAreaSqm());
         int buildingId = buildings.getAll().stream()
                 .filter(b -> b.name().equals(plan.name())).findFirst().orElseThrow().id();
@@ -132,20 +149,20 @@ public class DemoDataSeeder {
             int installationId = installations.getAll().stream()
                     .filter(i -> i.buildingId() == buildingId)
                     .mapToInt(Installation::id).max().orElseThrow();
-            System.out.println("  Tank #" + installationId + " (" + tank.capacityLiters() + " L, "
+            log.accept("  Tank #" + installationId + " (" + tank.capacityLiters() + " L, "
                     + tank.status() + ")");
 
             for (Event e : tank.events()) {
                 if (e.type().equals("RAIN")) {
                     RainfallService.Result r = rainfall.record(installationId, e.date(), e.amount());
-                    System.out.println("    " + e.date() + "  rain " + e.amount() + " mm -> collected "
+                    log.accept("    " + e.date() + "  rain " + e.amount() + " mm -> collected "
                             + Validation.format(r.collectedLiters()) + " L, added "
                             + Validation.format(r.addedToTankLiters()) + " L, overflow "
                             + Validation.format(r.overflowLiters()) + " L, tank "
                             + Validation.format(r.newStoredLiters()) + " L");
                 } else {
                     usage.withdraw(installationId, e.date(), e.amount(), e.purpose());
-                    System.out.println("    " + e.date() + "  used " + e.amount() + " L (" + e.purpose() + ")");
+                    log.accept("    " + e.date() + "  used " + e.amount() + " L (" + e.purpose() + ")");
                 }
             }
         }

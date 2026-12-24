@@ -1,0 +1,18 @@
+# Compiled output
+bin/
+*.class
+
+# Local database file (created at runtime)
+data/*.db
+data/*.sqlite
+
+# IDE / OS files
+.vscode/*
+!.vscode/settings.json
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

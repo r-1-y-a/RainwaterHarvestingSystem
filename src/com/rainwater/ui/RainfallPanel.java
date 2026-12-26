@@ -9,6 +9,8 @@ import com.rainwater.service.StorageService;
 import com.rainwater.service.Validation;
 
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -19,7 +21,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
+import java.awt.Component;
 import java.awt.Font;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -32,48 +34,45 @@ public class RainfallPanel extends RefreshablePanel {
     private final InstallationService installationService = new InstallationService();
     private final StorageService storageService = new StorageService();
 
-    private final JComboBox<Installation> installationCombo = new JComboBox<>();
-    private final JTextField dateField = new JTextField(LocalDate.now().toString(), 10);
-    private final JTextField rainfallField = new JTextField(10);
-    private final JLabel previewLabel = new JLabel();
+    private final JComboBox<Installation> installationCombo = Theme.combo(new JComboBox<>(), 300);
+    private final JTextField dateField = Theme.field(LocalDate.now().toString(), 10);
+    private final JTextField rainfallField = Theme.field(10);
+    private final JLabel previewLabel = Theme.label(" ", Theme.serif(Font.PLAIN, 26), Theme.FOREST);
     private final JLabel infoLabel = UiUtil.hint(" ");
     private final DefaultTableModel model = UiUtil.tableModel("ID", "Date", "Installation", "Rainfall (mm)",
             "Est. collection (L)", "Added to tank (L)", "Overflow (L)");
     private final JTable table = new JTable(model);
 
     public RainfallPanel() {
-        setLayout(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
-        add(UiUtil.title("Rainfall & Collection"), BorderLayout.NORTH);
-
         JPanel form = UiUtil.newForm();
         UiUtil.addRow(form, 0, "Installation (active) *", installationCombo);
         UiUtil.addRow(form, 1, "Date (yyyy-MM-dd) *", dateField);
         UiUtil.addRow(form, 2, "Rainfall (mm) *", rainfallField);
 
-        previewLabel.setFont(previewLabel.getFont().deriveFont(Font.BOLD, 18f));
-        previewLabel.setForeground(UiUtil.PRIMARY);
-        JButton save = new JButton("Record rainfall");
+        JPanel preview = new JPanel();
+        preview.setOpaque(false);
+        preview.setLayout(new BoxLayout(preview, BoxLayout.Y_AXIS));
+        preview.setBorder(BorderFactory.createMatteBorder(0, 3, 0, 0, Theme.TERRACOTTA));
+        previewLabel.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 0));
+        infoLabel.setBorder(BorderFactory.createEmptyBorder(2, 12, 0, 0));
+        previewLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        infoLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        preview.add(previewLabel);
+        preview.add(Box.createVerticalStrut(2));
+        preview.add(infoLabel);
+
+        JButton save = Theme.primaryButton("Record rainfall");
         save.addActionListener(e -> onRecord());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        buttons.add(save);
 
-        JPanel formWrap = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        formWrap.add(form);
-        JPanel preview = new JPanel(new BorderLayout());
-        preview.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 0));
-        preview.add(previewLabel, BorderLayout.NORTH);
-        preview.add(infoLabel, BorderLayout.CENTER);
-        preview.add(buttons, BorderLayout.SOUTH);
+        PaperPanel card = UiUtil.formCard("Record rainfall", UiUtil.leftAligned(form), UiUtil.leftAligned(preview),
+                UiUtil.buttonRow(save));
 
-        JPanel top = new JPanel(new BorderLayout());
-        top.add(formWrap, BorderLayout.NORTH);
-        top.add(preview, BorderLayout.CENTER);
-
-        JPanel center = new JPanel(new BorderLayout(0, 10));
-        center.add(top, BorderLayout.NORTH);
+        JPanel center = new JPanel(new BorderLayout(0, 18));
+        center.setOpaque(false);
+        center.add(card, BorderLayout.NORTH);
         center.add(UiUtil.scrollTable(table), BorderLayout.CENTER);
-        add(center, BorderLayout.CENTER);
+        UiUtil.page(this, new PageHeader("Rainfall & Collection", "Record a shower and see where the water goes.",
+                false), center);
 
         // Update the estimate while the user types, or when another installation is chosen.
         rainfallField.getDocument().addDocumentListener(new DocumentListener() {
@@ -104,6 +103,7 @@ public class RainfallPanel extends RefreshablePanel {
                         Validation.round2(r.estimatedCollectedLiters() - r.overflowLiters()), r.overflowLiters()});
             }
             UiUtil.fill(model, rows);
+            UiUtil.fitColumns(table);
         } catch (ServiceException e) {
             UiUtil.error(this, e.getMessage());
         }
@@ -118,10 +118,10 @@ public class RainfallPanel extends RefreshablePanel {
             return;
         }
         String info = "Roof " + Validation.format(inst.roofAreaSqm()) + " m² × runoff coefficient "
-                + inst.runoffCoefficient() + "  |  Tank capacity " + UiUtil.liters(inst.tankCapacityLiters());
+                + inst.runoffCoefficient() + "  ·  Tank capacity " + UiUtil.liters(inst.tankCapacityLiters());
         try {
             StorageService.TankStatus status = storageService.getStatus(inst.id());
-            info += "  |  Free space now: " + UiUtil.liters(status.remainingLiters());
+            info += "  ·  Free space now: " + UiUtil.liters(status.remainingLiters());
         } catch (ServiceException e) {
             // The preview is only a hint; real errors are shown when saving.
         }

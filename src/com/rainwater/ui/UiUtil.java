@@ -1,6 +1,9 @@
 package com.rainwater.ui;
 
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -9,8 +12,13 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
-import java.awt.Color;
+import javax.swing.table.TableCellRenderer;
+import javax.swing.table.TableColumn;
+import javax.swing.table.TableColumnModel;
+import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -21,14 +29,10 @@ import java.util.Locale;
 /** Small helpers shared by all screens, so they look and behave the same. */
 final class UiUtil {
 
-    static final Color PRIMARY = new Color(0x0B5C8A);
-    static final Color PRIMARY_DARK = new Color(0x083F5F);
-    static final Color BACKGROUND = new Color(0xF4F8FB);
-
     private UiUtil() {
     }
 
-    // ---------- Messages ----------
+    // ---------- Messages (styled through Theme.install) ----------
 
     static void info(Component parent, String message) {
         JOptionPane.showMessageDialog(parent, message, "Done", JOptionPane.INFORMATION_MESSAGE);
@@ -41,7 +45,7 @@ final class UiUtil {
     /** Asks a yes/no question; returns true if the user chose Yes. */
     static boolean confirm(Component parent, String message) {
         return JOptionPane.showConfirmDialog(parent, message, "Please confirm", JOptionPane.YES_NO_OPTION,
-                JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
+                JOptionPane.QUESTION_MESSAGE) == JOptionPane.YES_OPTION;
     }
 
     // ---------- Tables ----------
@@ -56,13 +60,19 @@ final class UiUtil {
         };
     }
 
+    /**
+     * Styles the table and wraps it in a scroll pane with a thin sand border. The table keeps room
+     * for about five rows; if the window is shorter than that, the whole screen scrolls.
+     */
     static JScrollPane scrollTable(JTable table) {
-        table.setRowHeight(24);
-        table.setFillsViewportHeight(true);
+        Theme.styleTable(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.getTableHeader().setReorderingAllowed(false);
-        table.getTableHeader().setFont(table.getTableHeader().getFont().deriveFont(Font.BOLD));
-        return new JScrollPane(table);
+        table.setPreferredScrollableViewportSize(new Dimension(400, 5 * table.getRowHeight() + 4));
+        JScrollPane scroll = new JScrollPane(table);
+        scroll.setBorder(BorderFactory.createLineBorder(Theme.SAND, 1));
+        scroll.getViewport().setBackground(Theme.PAPER);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        return scroll;
     }
 
     /** Replaces all rows of the model. Numbers are shown with 2 decimals and thousands separators. */
@@ -75,6 +85,35 @@ final class UiUtil {
             }
             model.addRow(shown);
         }
+    }
+
+    /**
+     * Gives each column the width its header and contents need. Extra space is shared out by the
+     * table as usual, except that a leading "ID" column stays narrow.
+     */
+    static void fitColumns(JTable table) {
+        TableColumnModel columns = table.getColumnModel();
+        int rows = Math.min(table.getRowCount(), 300);
+        for (int c = 0; c < columns.getColumnCount(); c++) {
+            TableColumn column = columns.getColumn(c);
+            TableCellRenderer headerRenderer = column.getHeaderRenderer() != null
+                    ? column.getHeaderRenderer() : table.getTableHeader().getDefaultRenderer();
+            int width = headerRenderer.getTableCellRendererComponent(table, column.getHeaderValue(),
+                    false, false, -1, c).getPreferredSize().width;
+            for (int r = 0; r < rows; r++) {
+                Component cell = table.prepareRenderer(table.getCellRenderer(r, c), r, c);
+                width = Math.max(width, cell.getPreferredSize().width);
+            }
+            width += 6;
+            column.setMinWidth(Math.min(width, 50));
+            if (c == 0 && "ID".equals(column.getHeaderValue())) {
+                column.setMaxWidth(width);
+            } else {
+                column.setMaxWidth(Integer.MAX_VALUE);
+            }
+            column.setPreferredWidth(width);
+        }
+        table.doLayout();
     }
 
     static String display(Object value) {
@@ -91,37 +130,136 @@ final class UiUtil {
         return String.format(Locale.US, "%,.2f L", value);
     }
 
-    // ---------- Layout ----------
-
-    static JLabel title(String text) {
-        JLabel label = new JLabel(text);
-        label.setFont(label.getFont().deriveFont(Font.BOLD, 22f));
-        label.setForeground(PRIMARY_DARK);
-        label.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
-        return label;
+    /** Like liters(), but without decimals when the value is a whole number (for big headline figures). */
+    static String litersCompact(double value) {
+        if (Math.abs(value - Math.rint(value)) < 0.005) {
+            return String.format(Locale.US, "%,.0f L", value);
+        }
+        return liters(value);
     }
 
-    /** Adds "label | field" as one row of a form that uses GridBagLayout. */
+    // ---------- Text and layout ----------
+
+    /** A section heading inside a screen. */
+    static JLabel section(String text) {
+        return Theme.label(text, Theme.serif(Font.PLAIN, 20), Theme.FOREST);
+    }
+
+    /** A short italic note. */
+    static JLabel hint(String text) {
+        return Theme.label(text, Theme.serif(Font.ITALIC, 13), Theme.MUTED);
+    }
+
+    /** A large serif figure. */
+    static JLabel valueLabel(String text, float size) {
+        return Theme.label(text, Theme.serif(Font.PLAIN, size), Theme.FOREST);
+    }
+
+    /** A small caption above a figure: letter-spaced capitals. */
+    static JPanel stat(String caption, JLabel value) {
+        JPanel panel = new JPanel();
+        panel.setOpaque(false);
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+        JLabel captionLabel = Theme.label(caption.toUpperCase(Locale.ROOT), Theme.caps(11), Theme.MUTED);
+        captionLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        value.setAlignmentX(Component.LEFT_ALIGNMENT);
+        panel.add(captionLabel);
+        panel.add(Box.createVerticalStrut(4));
+        panel.add(value);
+        return panel;
+    }
+
+    static JPanel newForm() {
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setOpaque(false);
+        return form;
+    }
+
+    /** Adds "label | field" as one row of a form. A trailing " *" (required) is shown in terracotta. */
     static void addRow(JPanel form, int row, String label, JComponent field) {
+        JLabel text;
+        if (label.endsWith(" *")) {
+            String color = String.format("#%06X", Theme.TERRACOTTA_DARK.getRGB() & 0xFFFFFF);
+            text = new JLabel("<html>" + label.substring(0, label.length() - 2).replace("&", "&amp;")
+                    + " <font color='" + color + "'>*</font></html>");
+        } else {
+            text = new JLabel(label);
+        }
+        text.setFont(Theme.sans(Font.PLAIN, 13));
+        text.setForeground(Theme.CHARCOAL);
+
         GridBagConstraints g = new GridBagConstraints();
         g.gridx = 0;
         g.gridy = row;
         g.anchor = GridBagConstraints.WEST;
-        g.insets = new Insets(4, 4, 4, 12);
-        form.add(new JLabel(label), g);
+        g.insets = new Insets(5, 0, 5, 18);
+        form.add(text, g);
         g.gridx = 1;
         g.fill = GridBagConstraints.HORIZONTAL;
-        g.insets = new Insets(4, 0, 4, 4);
+        g.insets = new Insets(5, 0, 5, 0);
         form.add(field, g);
     }
 
-    static JPanel newForm() {
-        return new JPanel(new GridBagLayout());
+    /** A row of buttons, aligned to the left. */
+    static JPanel buttonRow(JButton... buttons) {
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        row.setOpaque(false);
+        for (int i = 0; i < buttons.length; i++) {
+            if (i > 0) {
+                row.add(Box.createHorizontalStrut(10));
+            }
+            row.add(buttons[i]);
+        }
+        return row;
     }
 
-    static JLabel hint(String text) {
-        JLabel label = new JLabel(text);
-        label.setForeground(Color.GRAY);
-        return label;
+    /** Keeps a component at its natural size, against the left edge. */
+    static JPanel leftAligned(JComponent component) {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setOpaque(false);
+        panel.add(component, BorderLayout.WEST);
+        return panel;
+    }
+
+    /** A sheet of paper with a serif heading, followed by the given parts, one under the other. */
+    static PaperPanel formCard(String heading, JComponent... parts) {
+        PaperPanel card = new PaperPanel(true);
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        JLabel title = section(heading);
+        title.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.add(title);
+        card.add(Box.createVerticalStrut(10));
+        for (JComponent part : parts) {
+            part.setAlignmentX(Component.LEFT_ALIGNMENT);
+            card.add(part);
+            card.add(Box.createVerticalStrut(12));
+        }
+        return card;
+    }
+
+    /**
+     * Builds the standard layout of a screen: the page header above the body, on a parchment
+     * background with generous margins, inside a vertical scroll pane that is only needed when the
+     * window is too short for the screen.
+     */
+    static void page(RefreshablePanel screen, JComponent header, JComponent body) {
+        screen.setLayout(new BorderLayout(0, 0));
+        screen.setOpaque(true);
+        screen.setBackground(Theme.PARCHMENT);
+
+        ScrollablePanel content = new ScrollablePanel(new BorderLayout(0, 0));
+        content.setOpaque(false);
+        content.setBorder(BorderFactory.createEmptyBorder(28, 36, 28, 36));
+        content.add(header, BorderLayout.NORTH);
+        content.add(body, BorderLayout.CENTER);
+
+        JScrollPane scroll = new JScrollPane(content, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.setOpaque(false);
+        scroll.getViewport().setBackground(Theme.PARCHMENT);
+        scroll.getVerticalScrollBar().setUnitIncrement(24);
+        screen.add(scroll, BorderLayout.CENTER);
+        screen.setPage(scroll);
     }
 }

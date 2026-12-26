@@ -4,6 +4,7 @@ import com.rainwater.model.ReportTable;
 import com.rainwater.service.ReportService;
 import com.rainwater.service.ServiceException;
 
+import javax.swing.Box;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -21,19 +22,15 @@ public class ReportsPanel extends RefreshablePanel {
 
     private final ReportService service = new ReportService();
 
-    private final JComboBox<ReportService.Type> typeCombo = new JComboBox<>(ReportService.Type.values());
-    private final JTextField fromField = new JTextField(10);
-    private final JTextField toField = new JTextField(10);
-    private final JLabel summaryLabel = new JLabel(" ");
+    private final JComboBox<ReportService.Type> typeCombo = Theme.combo(new JComboBox<>(ReportService.Type.values()), 290);
+    private final JTextField fromField = Theme.field(10);
+    private final JTextField toField = Theme.field(10);
+    private final JLabel summaryLabel = Theme.label(" ", Theme.serif(Font.ITALIC, 16), Theme.FOREST);
     private final JTable table = new JTable();
 
     public ReportsPanel() {
-        setLayout(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
-        add(UiUtil.title("Reports"), BorderLayout.NORTH);
-
-        JButton run = new JButton("Show report");
-        JButton clearDates = new JButton("Clear dates");
+        JButton run = Theme.primaryButton("Show report");
+        JButton clearDates = Theme.secondaryButton("Clear dates");
         run.addActionListener(e -> runReport());
         clearDates.addActionListener(e -> {
             fromField.setText("");
@@ -47,29 +44,42 @@ public class ReportsPanel extends RefreshablePanel {
             runReport();
         });
 
-        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        controls.add(new JLabel("Report:"));
-        controls.add(typeCombo);
-        controls.add(new JLabel("From:"));
-        controls.add(fromField);
-        controls.add(new JLabel("To:"));
-        controls.add(toField);
-        controls.add(run);
-        controls.add(clearDates);
+        // From [....]  to [....] on one line, as the second row of the form
+        JPanel period = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        period.setOpaque(false);
+        period.add(small("From"));
+        period.add(Box.createHorizontalStrut(8));
+        period.add(fromField);
+        period.add(Box.createHorizontalStrut(16));
+        period.add(small("to"));
+        period.add(Box.createHorizontalStrut(8));
+        period.add(toField);
 
-        summaryLabel.setFont(summaryLabel.getFont().deriveFont(Font.BOLD, 14f));
-        summaryLabel.setForeground(UiUtil.PRIMARY);
+        JPanel form = UiUtil.newForm();
+        UiUtil.addRow(form, 0, "Report", typeCombo);
+        UiUtil.addRow(form, 1, "Period (yyyy-MM-dd)", period);
 
-        JPanel top = new JPanel(new BorderLayout());
-        top.add(controls, BorderLayout.NORTH);
-        top.add(UiUtil.hint("Dates are optional (yyyy-MM-dd). Leave empty to include everything. "
-                + "Tank utilisation always shows the current state."), BorderLayout.CENTER);
-        top.add(summaryLabel, BorderLayout.SOUTH);
+        PaperPanel card = UiUtil.formCard("Choose a report", UiUtil.leftAligned(form),
+                UiUtil.buttonRow(run, clearDates),
+                UiUtil.hint("Both dates are optional: leave them empty to include everything."),
+                UiUtil.hint("Tank utilisation always shows the current state."));
 
-        JPanel center = new JPanel(new BorderLayout(0, 10));
-        center.add(top, BorderLayout.NORTH);
-        center.add(UiUtil.scrollTable(table), BorderLayout.CENTER);
-        add(center, BorderLayout.CENTER);
+        JPanel results = new JPanel(new BorderLayout(0, 10));
+        results.setOpaque(false);
+        summaryLabel.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 0));
+        results.add(summaryLabel, BorderLayout.NORTH);
+        results.add(UiUtil.scrollTable(table), BorderLayout.CENTER);
+
+        JPanel center = new JPanel(new BorderLayout(0, 18));
+        center.setOpaque(false);
+        center.add(card, BorderLayout.NORTH);
+        center.add(results, BorderLayout.CENTER);
+        UiUtil.page(this, new PageHeader("Reports", "Collected, stored, used and lost, over any period you choose.",
+                false), center);
+    }
+
+    private static JLabel small(String text) {
+        return Theme.label(text, Theme.sans(Font.PLAIN, 13), Theme.CHARCOAL);
     }
 
     @Override
@@ -84,6 +94,7 @@ public class ReportsPanel extends RefreshablePanel {
             DefaultTableModel model = UiUtil.tableModel(result.columns());
             UiUtil.fill(model, result.rows());
             table.setModel(model);
+            UiUtil.fitColumns(table);
             summaryLabel.setText(result.summary());
         } catch (ServiceException e) {
             UiUtil.error(this, e.getMessage());

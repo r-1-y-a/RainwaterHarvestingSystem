@@ -30,7 +30,7 @@ import java.util.function.Consumer;
  * Rules:
  * - Every record is created through the normal services, so the usual business rules apply
  *   (tank capacity, overflow, withdrawals limited to stored water, date order, ...).
- * - Demo buildings are named "DEMO - ...". A building that already exists is skipped together
+ * - A building whose name already exists is skipped together
  *   with its installations and records, so running the seeder again adds nothing new.
  * - Nothing is ever deleted or changed.
  * - The whole seeding is atomic: either all demo records are saved, or none.
@@ -57,21 +57,21 @@ public class DemoDataSeeder {
 
     // Events of each tank are listed in date order (the application requires this).
     private static final List<BuildingPlan> PLANS = List.of(
-            new BuildingPlan("DEMO - Academic Block", "North Campus, College Road", "650", List.of(
+            new BuildingPlan("Academic Block", "North Campus, College Road", "650", List.of(
                     new TankPlan("20000", "0.85", "2026-01-15", "ACTIVE", List.of(
                             Event.rain("2026-06-14", "18"),
                             Event.rain("2026-06-28", "22"),       // tank fills up: overflow
                             Event.use("2026-07-05", "3500", "Gardening"),
                             Event.use("2026-08-10", "5000", "Toilet flushing"),
                             Event.rain("2026-08-15", "30"))))),   // heavy rain: tank fills up again
-            new BuildingPlan("DEMO - Library Building", "12 Central Avenue", "420", List.of(
+            new BuildingPlan("Library Building", "12 Central Avenue", "420", List.of(
                     new TankPlan("10000", "0.80", "2026-02-10", "ACTIVE", List.of(
                             Event.rain("2026-07-08", "15"),
                             Event.use("2026-08-01", "1200", "Cleaning"),
                             Event.rain("2026-08-20", "25"),       // tank fills up: overflow
                             Event.use("2026-09-10", "2500", "Toilet flushing"),
                             Event.rain("2026-10-05", "6"))))),
-            new BuildingPlan("DEMO - Residential Block", "Green Park Housing Society", "900", List.of(
+            new BuildingPlan("Residential Block", "Green Park Housing Society", "900", List.of(
                     new TankPlan("30000", "0.75", "2026-01-20", "ACTIVE", List.of(
                             Event.rain("2026-06-20", "20"),
                             Event.rain("2026-07-15", "18"),

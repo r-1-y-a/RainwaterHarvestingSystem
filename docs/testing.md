@@ -40,5 +40,19 @@ java -cp "<project>\bin;<project>\lib\*" com.rainwater.Main
 java -cp "<tests>;<project>\bin;<project>\lib\*" com.rainwater.FirstRunTests expect 3 4 10 17 7 1
 ```
 
-## Not covered by this program
-The Swing screens are not part of `AppTests`. They were exercised separately with a throw-away script that filled in forms, clicked buttons and answered dialogs on the real screens. That script is not part of the repository.
+## Swing screens (`UiTests`)
+`test/com/rainwater/ui/UiTests.java` opens the real main window for a few seconds, so it needs a desktop session (it stops with a message when run headless). Same rule: run it from an empty temporary folder. Modes:
+- `demo` – loads the demo data, then:
+  - opens every screen at the smallest (1020 × 660) and the default (1240 × 780) window size and checks that no button, field, combo box or label sticks out of its container or is shortened, that every table keeps room for about five rows, that each screen opens scrolled to the top, and that it paints without errors;
+  - checks the dashboard figures, one gauge per tank, the chart tooltip, the row counts of every table, the narrow ID column and the storage percentage;
+  - runs every report (date fields enabled/disabled as appropriate, date filter and *Clear dates*);
+  - drives the forms like a user: a building without a name (warning), adding a building, selecting a row, delete with *No* and then *Yes*, the live rainfall estimate, recording rainfall with overflow, a withdrawal larger than the stored water (refused), a valid withdrawal, and the updated dashboard. Dialogs are answered automatically.
+- `empty` – the same layout checks on a database without any data, plus the empty-state texts.
+
+```powershell
+javac -d "$env:TEMP\rw-test-out" -cp "bin;lib/*" test\com\rainwater\ui\UiTests.java
+# from an empty folder (see above):
+java -cp $cp com.rainwater.ui.UiTests demo      # 56 checks
+java -cp $cp com.rainwater.ui.UiTests empty     # 23 checks
+```
+A run takes about 20 seconds. Avoid typing into the test window while it runs; a watchdog ends the run with FAIL if a dialog is left open.

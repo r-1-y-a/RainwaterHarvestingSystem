@@ -7,7 +7,6 @@ import com.rainwater.service.ServiceException;
 import com.rainwater.service.StorageService;
 import com.rainwater.service.WaterUsageService;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -16,7 +15,7 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
+import java.awt.Font;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,21 +27,16 @@ public class WaterUsagePanel extends RefreshablePanel {
     private final InstallationService installationService = new InstallationService();
     private final StorageService storageService = new StorageService();
 
-    private final JComboBox<Installation> installationCombo = new JComboBox<>();
-    private final JLabel availableLabel = new JLabel(" ");
-    private final JTextField dateField = new JTextField(LocalDate.now().toString(), 10);
-    private final JTextField quantityField = new JTextField(10);
-    private final JComboBox<String> purposeCombo = new JComboBox<>(WaterUsageService.COMMON_PURPOSES);
+    private final JComboBox<Installation> installationCombo = Theme.combo(new JComboBox<>(), 300);
+    private final JLabel availableLabel = Theme.label(" ", Theme.serif(Font.PLAIN, 18), Theme.FOREST);
+    private final JTextField dateField = Theme.field(LocalDate.now().toString(), 10);
+    private final JTextField quantityField = Theme.field(10);
+    private final JComboBox<String> purposeCombo = Theme.combo(new JComboBox<>(WaterUsageService.COMMON_PURPOSES), 220);
     private final DefaultTableModel model = UiUtil.tableModel("ID", "Date", "Installation", "Quantity (L)", "Purpose");
     private final JTable table = new JTable(model);
 
     public WaterUsagePanel() {
-        setLayout(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
-        add(UiUtil.title("Water Usage"), BorderLayout.NORTH);
-
         purposeCombo.setEditable(true); // the user may type any other purpose
-        availableLabel.setForeground(UiUtil.PRIMARY);
 
         JPanel form = UiUtil.newForm();
         UiUtil.addRow(form, 0, "Installation *", installationCombo);
@@ -51,21 +45,18 @@ public class WaterUsagePanel extends RefreshablePanel {
         UiUtil.addRow(form, 3, "Quantity used (L) *", quantityField);
         UiUtil.addRow(form, 4, "Purpose *", purposeCombo);
 
-        JButton save = new JButton("Record withdrawal");
+        JButton save = Theme.primaryButton("Record withdrawal");
         save.addActionListener(e -> onWithdraw());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        buttons.add(save);
 
-        JPanel formWrap = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        formWrap.add(form);
-        JPanel top = new JPanel(new BorderLayout());
-        top.add(formWrap, BorderLayout.NORTH);
-        top.add(buttons, BorderLayout.CENTER);
+        PaperPanel card = UiUtil.formCard("Record a withdrawal", UiUtil.leftAligned(form), UiUtil.buttonRow(save),
+                UiUtil.hint("You cannot draw more water than the tank holds. Choose a purpose or type your own."));
 
-        JPanel center = new JPanel(new BorderLayout(0, 10));
-        center.add(top, BorderLayout.NORTH);
+        JPanel center = new JPanel(new BorderLayout(0, 18));
+        center.setOpaque(false);
+        center.add(card, BorderLayout.NORTH);
         center.add(UiUtil.scrollTable(table), BorderLayout.CENTER);
-        add(center, BorderLayout.CENTER);
+        UiUtil.page(this, new PageHeader("Water Usage", "Every litre drawn from the tanks, and what it was for.",
+                false), center);
 
         installationCombo.addActionListener(e -> updateAvailable());
     }
@@ -87,6 +78,7 @@ public class WaterUsagePanel extends RefreshablePanel {
                         w.purpose()});
             }
             UiUtil.fill(model, rows);
+            UiUtil.fitColumns(table);
         } catch (ServiceException e) {
             UiUtil.error(this, e.getMessage());
         }

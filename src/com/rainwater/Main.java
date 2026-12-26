@@ -3,11 +3,11 @@ package com.rainwater;
 import com.rainwater.service.FirstRunService;
 import com.rainwater.service.ServiceException;
 import com.rainwater.ui.MainFrame;
+import com.rainwater.ui.Theme;
 import com.rainwater.util.DatabaseInitializer;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 import java.sql.SQLException;
 
 /**
@@ -19,6 +19,9 @@ import java.sql.SQLException;
 public class Main {
 
     public static void main(String[] args) {
+        System.setProperty("awt.useSystemAAFontSettings", "on"); // smooth text
+        System.setProperty("swing.aatext", "true");
+
         try {
             DatabaseInitializer.initialize();
         } catch (SQLException e) {
@@ -40,11 +43,7 @@ public class Main {
         }
 
         SwingUtilities.invokeLater(() -> {
-            try {
-                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-            } catch (Exception e) {
-                // Not important: Swing's default look is used instead.
-            }
+            Theme.install(); // the earthy colours, fonts and component styles
             new MainFrame().setVisible(true);
         });
     }

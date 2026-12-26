@@ -22,6 +22,7 @@ Rainwater harvesting reduces pressure on groundwater and mains supply. The appli
 - **Water usage** – record withdrawals (date, litres, purpose such as Gardening, Cleaning, Toilet flushing, or your own text). A withdrawal larger than the stored water is refused.
 - **Reports** (with optional From/To date filters) – building-wise collection, monthly collection, water consumption, overflow, and tank utilisation.
 - Input validation with clear messages, confirmation before deleting, and confirmation messages after saving.
+- A consistent, earthy look on every screen (see *Look and feel*): a sidebar with drawn icons, typographic dashboard figures, water-level gauges, a monthly rainfall and collection chart with hover details, and screens that scroll instead of squeezing in a small window.
 
 How the water balance works: every rainfall or withdrawal is saved together with a **new** storage record in one database transaction. Records are never overwritten, so the history is kept and
 `collected − overflow − consumed = currently stored`.
@@ -41,15 +42,28 @@ RainwaterHarvestingSystem/
 │   ├── service/                     Business rules, validation, calculations, transactions
 │   │                                Building/Installation/Rainfall/Storage/WaterUsage/
 │   │                                Dashboard/Report/FirstRunService, Validation, Db, ServiceException
-│   ├── ui/                          Swing screens (MainFrame + one panel per screen)
+│   ├── ui/                          Swing screens (MainFrame + one panel per screen) and the
+│   │                                look: Theme (palette, fonts, styled controls), Motifs and
+│   │                                Icons (hand-drawn shapes), Gauge, TrendChart, PageHeader,
+│   │                                PaperPanel, ScrollablePanel, Themed*UI (buttons, combo boxes,
+│   │                                scroll bars), UiUtil (shared layout and table helpers)
 │   └── util/                        DatabaseConnection, DatabaseInitializer
 ├── lib/        SQLite JDBC driver (kept in the repository)
-├── test/       AppTests.java, FirstRunTests.java – self-checking test programs (docs/testing.md)
+├── test/       AppTests.java, FirstRunTests.java, ui/UiTests.java – self-checking test
+│               programs (docs/testing.md)
 ├── bin/        Compiled classes (generated, git-ignored)
 ├── data/       rainwater.db (generated, git-ignored)
 └── docs/       user-guide.md, testing.md
 ```
 Flow: `ui → service → dao → model`. The UI never runs SQL; services validate input and decide when a transaction starts; DAOs only contain SQL.
+
+## Look and feel
+An earthy, organic design built only with standard Swing and Java2D – no extra libraries and no image files.
+- **Palette:** forest green `#344B3B`, parchment `#E9E6D9`, sage `#A6AE8A`, terracotta `#BD765B`, sand `#D5C6A5`, charcoal `#393B32`.
+- **Fonts:** Georgia (serif) for headings and figures, Segoe UI (sans) for forms, tables and body text. Both ship with Windows; other fonts are used as fallback.
+- **Motifs:** small leaves and sprigs, raindrops, ripples and slightly wobbly hand-ruled lines, all drawn in code (`Motifs`, `Icons`).
+- **Layout:** every screen has the same page header (serif title, italic subtitle, hand-ruled line) and a form on a sheet of lighter "paper" above its table. Screens scroll vertically when the window is too short (minimum window 1020 × 660), table columns are sized to their contents, and a cell that is still too narrow shows its full text on hover.
+- **Where to change it:** colours and fonts live in `ui/Theme.java`; buttons, scroll bars and combo boxes are styled by `ThemedButtonUI`, `ThemedScrollBarUI` and `ThemedComboBoxUI`; the shared page layout and table helpers are in `UiUtil`.
 
 ## Database tables
 Created automatically in `data/rainwater.db` on first start (existing data is never dropped). The first-run marker uses SQLite's built-in `user_version`, so it needs no extra table.
@@ -87,7 +101,7 @@ java -cp "bin;lib/*" com.rainwater.Main
 On Linux/macOS use `:` instead of `;` in the classpath. In VS Code you can also open `Main.java` and press **Run**.
 
 ## Demo data (loaded automatically on first launch)
-The first time the application starts on a computer, it creates `data/rainwater.db` and fills it with sample data, so every screen already shows meaningful content: 3 buildings named `DEMO - ...` (Academic Block, Library Building, Residential Block), 4 installations, 10 rainfall records, 17 storage records and 7 water withdrawals (June to November 2026). The records are ordinary application records and can be edited or deleted like any other. The same data is used by `DemoDataSeeder`.
+The first time the application starts on a computer, it creates `data/rainwater.db` and fills it with sample data, so every screen already shows meaningful content: 3 buildings (Academic Block, Library Building, Residential Block), 4 installations, 10 rainfall records, 17 storage records and 7 water withdrawals (June to November 2026). The records are ordinary application records and can be edited or deleted like any other. The same data is used by `DemoDataSeeder`.
 
 - **Only once:** a marker in the database file (SQLite `user_version`) remembers that the first-run check was done. Later launches never add demo data again, even if you delete all the demo records.
 - **Only on an empty database:** if the database already contains any data, nothing is added. Nothing is ever deleted, reset or overwritten.
@@ -100,7 +114,7 @@ java -cp "bin;lib/*" com.rainwater.DemoDataSeeder
 ```
 
 ## Tests
-`test/com/rainwater/AppTests.java` checks the business logic and `FirstRunTests.java` the automatic demo data, both against temporary databases. See [docs/testing.md](docs/testing.md) for the commands and what is covered.
+`test/com/rainwater/AppTests.java` checks the business logic, `FirstRunTests.java` the automatic demo data and `ui/UiTests.java` the Swing screens (layout at the smallest and default window size, displayed figures, and complete actions such as adding, deleting, recording rainfall and withdrawals). All run against temporary databases. See [docs/testing.md](docs/testing.md) for the commands and what is covered.
 
 ## Known limitations
 - Dates are typed as text (`yyyy-MM-dd`); there is no calendar picker.

@@ -6,7 +6,6 @@ import com.rainwater.service.BuildingService;
 import com.rainwater.service.InstallationService;
 import com.rainwater.service.ServiceException;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JPanel;
@@ -14,7 +13,6 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,22 +23,18 @@ public class InstallationPanel extends RefreshablePanel {
     private final InstallationService service = new InstallationService();
     private final BuildingService buildingService = new BuildingService();
 
-    private final JComboBox<Building> buildingCombo = new JComboBox<>();
-    private final JTextField capacityField = new JTextField(12);
-    private final JTextField coefficientField = new JTextField("0.80", 6);
-    private final JTextField dateField = new JTextField(LocalDate.now().toString(), 10);
-    private final JComboBox<String> statusCombo = new JComboBox<>(
-            new String[]{Installation.ACTIVE, Installation.INACTIVE});
+    private final JComboBox<Building> buildingCombo = Theme.combo(new JComboBox<>(), 260);
+    private final JTextField capacityField = Theme.field(12);
+    private final JTextField coefficientField = Theme.field("0.80", 6);
+    private final JTextField dateField = Theme.field(LocalDate.now().toString(), 10);
+    private final JComboBox<String> statusCombo = Theme.combo(new JComboBox<>(
+            new String[]{Installation.ACTIVE, Installation.INACTIVE}), 140);
     private final DefaultTableModel model = UiUtil.tableModel("ID", "Building", "Tank capacity (L)",
             "Runoff coefficient", "Installed on", "Status");
     private final JTable table = new JTable(model);
     private List<Installation> installations = new ArrayList<>();
 
     public InstallationPanel() {
-        setLayout(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
-        add(UiUtil.title("Installations"), BorderLayout.NORTH);
-
         JPanel form = UiUtil.newForm();
         UiUtil.addRow(form, 0, "Building *", buildingCombo);
         UiUtil.addRow(form, 1, "Tank capacity (L) *", capacityField);
@@ -48,33 +42,28 @@ public class InstallationPanel extends RefreshablePanel {
         UiUtil.addRow(form, 3, "Installation date (yyyy-MM-dd) *", dateField);
         UiUtil.addRow(form, 4, "Status", statusCombo);
 
-        JButton add = new JButton("Add installation");
-        JButton update = new JButton("Update selected");
-        JButton delete = new JButton("Delete selected");
-        JButton clear = new JButton("Clear form");
+        JButton add = Theme.primaryButton("Add installation");
+        JButton update = Theme.secondaryButton("Update selected");
+        JButton delete = Theme.dangerButton("Delete selected");
+        JButton clear = Theme.secondaryButton("Clear form");
         add.addActionListener(e -> onAdd());
         update.addActionListener(e -> onUpdate());
         delete.addActionListener(e -> onDelete());
         clear.addActionListener(e -> clearForm());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        buttons.add(add);
-        buttons.add(update);
-        buttons.add(delete);
-        buttons.add(clear);
 
-        JPanel top = new JPanel(new BorderLayout());
-        JPanel formWrap = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        formWrap.add(form);
-        top.add(formWrap, BorderLayout.NORTH);
-        top.add(buttons, BorderLayout.CENTER);
-        top.add(UiUtil.hint("Runoff coefficient: share of rain that reaches the tank (about 0.8 for a "
-                + "tiled or metal roof). Rainfall can only be recorded for ACTIVE installations."),
-                BorderLayout.SOUTH);
+        PaperPanel card = UiUtil.formCard("Register or edit an installation",
+                UiUtil.leftAligned(form),
+                UiUtil.buttonRow(add, update, delete, clear),
+                UiUtil.hint("The runoff coefficient is the share of rain that actually reaches the tank "
+                        + "(about 0.8 for a tiled or metal roof)."),
+                UiUtil.hint("Rainfall can only be recorded for ACTIVE installations."));
 
-        JPanel center = new JPanel(new BorderLayout(0, 10));
-        center.add(top, BorderLayout.NORTH);
+        JPanel center = new JPanel(new BorderLayout(0, 18));
+        center.setOpaque(false);
+        center.add(card, BorderLayout.NORTH);
         center.add(UiUtil.scrollTable(table), BorderLayout.CENTER);
-        add(center, BorderLayout.CENTER);
+        UiUtil.page(this, new PageHeader("Installations", "Tanks and collection systems, one for each roof.",
+                false), center);
 
         table.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
@@ -105,6 +94,7 @@ public class InstallationPanel extends RefreshablePanel {
                     i.installDate(), i.status()});
         }
         UiUtil.fill(model, rows);
+        UiUtil.fitColumns(table);
     }
 
     private Installation selected() {

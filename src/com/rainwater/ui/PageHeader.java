@@ -16,6 +16,7 @@ import java.awt.Graphics2D;
 final class PageHeader extends JPanel {
 
     private final boolean large;
+    private final JLabel subtitleLabel;
 
     PageHeader(String title, String subtitle, boolean large) {
         this.large = large;
@@ -27,9 +28,14 @@ final class PageHeader extends JPanel {
         titleLabel.setAlignmentX(LEFT_ALIGNMENT);
         add(titleLabel);
         add(javax.swing.Box.createVerticalStrut(4));
-        JLabel subtitleLabel = Theme.label(subtitle, Theme.serif(Font.ITALIC, 15), Theme.MUTED);
+        subtitleLabel = Theme.label(subtitle, Theme.serif(Font.ITALIC, 15), Theme.MUTED);
         subtitleLabel.setAlignmentX(LEFT_ALIGNMENT);
         add(subtitleLabel);
+    }
+
+    /** Changes the italic line under the title (for example to show the institution's name). */
+    void setSubtitle(String subtitle) {
+        subtitleLabel.setText(subtitle);
     }
 
     @Override

@@ -14,6 +14,9 @@ import java.awt.geom.RoundRectangle2D;
 /** A slim scroll bar: no arrow buttons, a faint track and a sage thumb. */
 public class ThemedScrollBarUI extends BasicScrollBarUI {
 
+    /** Width of a vertical (height of a horizontal) scroll bar. */
+    static final int THICKNESS = 12;
+
     /** Called by Swing (through UIManager "ScrollBarUI"). */
     public static ComponentUI createUI(JComponent c) {
         return new ThemedScrollBarUI();
@@ -40,7 +43,7 @@ public class ThemedScrollBarUI extends BasicScrollBarUI {
 
     @Override
     public Dimension getPreferredSize(JComponent c) {
-        return ((JScrollBar) c).getOrientation() == JScrollBar.VERTICAL ? new Dimension(12, 48) : new Dimension(48, 12);
+        return ((JScrollBar) c).getOrientation() == JScrollBar.VERTICAL ? new Dimension(THICKNESS, 48) : new Dimension(48, THICKNESS);
     }
 
     @Override

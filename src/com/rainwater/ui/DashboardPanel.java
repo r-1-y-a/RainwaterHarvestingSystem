@@ -2,6 +2,7 @@ package com.rainwater.ui;
 
 import com.rainwater.model.ReportTable;
 import com.rainwater.service.DashboardService;
+import com.rainwater.service.PlanningService;
 import com.rainwater.service.ReportService;
 import com.rainwater.service.ServiceException;
 
@@ -28,7 +29,9 @@ import java.util.Locale;
 
 /**
  * The welcome screen. Figures are set as typography between thin rules rather than in boxes,
- * followed by the state of every tank and the monthly rainfall and collection chart.
+ * followed by a Smart Water Planning overview (reserve counts and totals, and a building-wise
+ * comparison of stored water against reserve targets), the state of every tank and the monthly
+ * rainfall and collection chart.
  */
 public class DashboardPanel extends RefreshablePanel {
 
@@ -44,6 +47,18 @@ public class DashboardPanel extends RefreshablePanel {
     private final JPanel tankList = new JPanel();
     private final TrendChart chart = new TrendChart();
 
+    private final PlanningService planningService = new PlanningService();
+    private final PageHeader header = new PageHeader("A little overview of your water harvest", today(), true);
+    private final JLabel belowCount = UiUtil.valueLabel("-", 28);
+    private final JLabel metCount = UiUtil.valueLabel("-", 28);
+    private final JLabel surplusCount = UiUtil.valueLabel("-", 28);
+    private final JLabel reserveTotal = UiUtil.valueLabel("-", 28);
+    private final JLabel availableTotal = UiUtil.valueLabel("-", 28);
+    private final JLabel surplusTotal = UiUtil.valueLabel("-", 28);
+    private final JLabel deficitTotal = UiUtil.valueLabel("-", 28);
+    private final JLabel demandTotal = UiUtil.valueLabel("-", 28);
+    private final ReserveChart reserveChart = new ReserveChart();
+
     public DashboardPanel() {
         overflow.setForeground(Theme.TERRACOTTA_DARK);
 
@@ -52,9 +67,11 @@ public class DashboardPanel extends RefreshablePanel {
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
         body.add(statsBand());
         body.add(Box.createVerticalStrut(30));
+        body.add(planningSection());
+        body.add(Box.createVerticalStrut(30));
         body.add(lowerSection());
 
-        UiUtil.page(this, new PageHeader("A little overview of your water harvest", today(), true), body);
+        UiUtil.page(this, header, body);
     }
 
     private static String today() {
@@ -101,6 +118,32 @@ public class DashboardPanel extends RefreshablePanel {
         return cell;
     }
 
+    /** Reserve counts and totals, and the building-wise comparison chart. */
+    private JComponent planningSection() {
+        belowCount.setForeground(Theme.TERRACOTTA_DARK);
+        JPanel section = new JPanel();
+        section.setOpaque(false);
+        section.setLayout(new BoxLayout(section, BoxLayout.Y_AXIS));
+        section.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel title = UiUtil.section("Smart Water Planning");
+        title.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel hint = UiUtil.hint("Each building's water against its reserve target. Details on the planning screen.");
+        hint.setAlignmentX(Component.LEFT_ALIGNMENT);
+        section.add(title);
+        section.add(Box.createVerticalStrut(2));
+        section.add(hint);
+        section.add(Box.createVerticalStrut(10));
+        deficitTotal.setForeground(Theme.TERRACOTTA_DARK);
+        section.add(new FigureBand(new String[]{"Below reserve", "Meeting reserve", "With surplus", "Daily demand",
+                "Reserve required", "Water available", "Total surplus", "Total deficit"},
+                new JLabel[]{belowCount, metCount, surplusCount, demandTotal, reserveTotal, availableTotal,
+                        surplusTotal, deficitTotal}, 4));
+        section.add(Box.createVerticalStrut(16));
+        reserveChart.setAlignmentX(Component.LEFT_ALIGNMENT);
+        section.add(reserveChart);
+        return section;
+    }
+
     private JComponent lowerSection() {
         tankList.setOpaque(false);
         tankList.setLayout(new BoxLayout(tankList, BoxLayout.Y_AXIS));
@@ -122,6 +165,9 @@ public class DashboardPanel extends RefreshablePanel {
         g.gridx = 1;
         g.weightx = 0.62;
         g.insets = new Insets(0, 0, 0, 0);
+        // the chart keeps its own height at the top, however long the list of tanks becomes
+        g.fill = GridBagConstraints.HORIZONTAL;
+        g.anchor = GridBagConstraints.NORTHWEST;
         row.add(right, g);
         row.setAlignmentX(Component.LEFT_ALIGNMENT);
         return row;
@@ -158,6 +204,18 @@ public class DashboardPanel extends RefreshablePanel {
 
             showTanks(reportService.run(ReportService.Type.TANK_UTILISATION, "", ""));
             chart.setData(reportService.run(ReportService.Type.MONTHLY_COLLECTION, "", "").rows());
+
+            PlanningService.InstitutionPlan plan = planningService.analyseInstitution();
+            header.setSubtitle(plan.institution().name() + "  ·  " + today());
+            belowCount.setText(String.valueOf(plan.belowReserve()));
+            metCount.setText(String.valueOf(plan.reserveMet()));
+            surplusCount.setText(String.valueOf(plan.withSurplus()));
+            reserveTotal.setText(UiUtil.litersCompact(plan.totalRequiredReserveLiters()));
+            availableTotal.setText(UiUtil.litersCompact(plan.totalStoredLiters()));
+            demandTotal.setText(UiUtil.litersCompact(plan.totalDailyDemandLiters()));
+            surplusTotal.setText(UiUtil.litersCompact(plan.totalSurplusLiters()));
+            deficitTotal.setText(UiUtil.litersCompact(plan.totalDeficitLiters()));
+            reserveChart.setData(plan.buildings());
         } catch (ServiceException e) {
             UiUtil.error(this, e.getMessage());
         }

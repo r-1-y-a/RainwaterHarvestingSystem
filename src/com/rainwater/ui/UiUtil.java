@@ -67,7 +67,9 @@ final class UiUtil {
     static JScrollPane scrollTable(JTable table) {
         Theme.styleTable(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.setPreferredScrollableViewportSize(new Dimension(400, 5 * table.getRowHeight() + 4));
+        // room for five rows, plus a horizontal scroll bar when there are more columns than fit
+        table.setPreferredScrollableViewportSize(new Dimension(400, 5 * table.getRowHeight() + 4
+                + ThemedScrollBarUI.THICKNESS));
         JScrollPane scroll = new JScrollPane(table);
         scroll.setBorder(BorderFactory.createLineBorder(Theme.SAND, 1));
         scroll.getViewport().setBackground(Theme.PAPER);
@@ -150,9 +152,9 @@ final class UiUtil {
         return Theme.label(text, Theme.serif(Font.ITALIC, 13), Theme.MUTED);
     }
 
-    /** A large serif figure. */
+    /** A large serif figure; its font shrinks if the space is too narrow for the whole number. */
     static JLabel valueLabel(String text, float size) {
-        return Theme.label(text, Theme.serif(Font.PLAIN, size), Theme.FOREST);
+        return new FitLabel(text, Theme.serif(Font.PLAIN, size), Theme.FOREST);
     }
 
     /** A small caption above a figure: letter-spaced capitals. */

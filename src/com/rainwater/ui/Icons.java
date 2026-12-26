@@ -140,6 +140,28 @@ final class Icons {
         g.draw(new Rectangle2D.Double(.66 * s, .16 * s, .14 * s, .7 * s));
     };
 
+    /** A drop with a level line and a target tick: water measured against a reserve. */
+    static final Painter PLANNING = (g, s) -> {
+        g.draw(Motifs.dropShape(.42 * s, .08 * s, .84 * s));
+        g.draw(new Line2D.Double(.22 * s, .62 * s, .62 * s, .62 * s));
+        g.draw(new Line2D.Double(.74 * s, .3 * s, .74 * s, .9 * s));
+        g.draw(new Line2D.Double(.68 * s, .45 * s, .92 * s, .45 * s));
+    };
+
+    /** A building with columns under a pediment: the institution. */
+    static final Painter INSTITUTION = (g, s) -> {
+        Path2D roof = new Path2D.Double();
+        roof.moveTo(.1 * s, .36 * s);
+        roof.lineTo(.5 * s, .12 * s);
+        roof.lineTo(.9 * s, .36 * s);
+        roof.closePath();
+        g.draw(roof);
+        for (double x : new double[]{.24, .41, .59, .76}) {
+            g.draw(new Line2D.Double(x * s, .44 * s, x * s, .76 * s));
+        }
+        g.draw(new Line2D.Double(.12 * s, .86 * s, .88 * s, .86 * s));
+    };
+
     // ---------- Dialog icons and application icon ----------
 
     /** A drop outline with a letter or sign inside (for message dialogs). */

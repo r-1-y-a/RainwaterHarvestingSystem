@@ -42,8 +42,8 @@ public class UiTests {
     static int passed = 0, failed = 0;
     static MainFrame frame;
 
-    static final String[] SCREENS = {"Dashboard", "Buildings", "Installations", "Rainfall", "Storage",
-            "Water Usage", "Reports"};
+    static final String[] SCREENS = {"Dashboard", "Smart Water Planning", "Buildings", "Installations", "Rainfall",
+            "Storage", "Water Usage", "Reports", "Institution"};
 
     static void check(String name, boolean ok) {
         if (ok) { passed++; System.out.println("PASS  " + name); }
@@ -96,8 +96,10 @@ public class UiTests {
 
         if (demo) {
             demoFigures();
+            planningScreen();
             reports();
             buildingActions();
+            institutionActions();
             rainfallAndUsageActions();
         } else {
             emptyFigures();
@@ -180,14 +182,30 @@ public class UiTests {
     static void demoFigures() throws Exception {
         onEdt(() -> { frame.showScreen("Dashboard"); return null; });
         DashboardPanel dash = (DashboardPanel) screen("Dashboard");
-        check("dashboard: 3 buildings", "3".equals(text(dash, "buildings")));
-        check("dashboard: 3 active installations", "3".equals(text(dash, "installations")));
-        check("dashboard: collected 95,981 L", "95,981 L".equals(text(dash, "collected")));
-        check("dashboard: stored 53,866 L", "53,866 L".equals(text(dash, "stored")));
-        check("dashboard: consumed 29,700 L", "29,700 L".equals(text(dash, "consumed")));
-        check("dashboard: overflow 12,415 L", "12,415 L".equals(text(dash, "overflow")));
+        check("dashboard: 17 buildings", "17".equals(text(dash, "buildings")));
+        check("dashboard: 17 active installations", "17".equals(text(dash, "installations")));
+        check("dashboard: collected 5,129,090 L", "5,129,090 L".equals(text(dash, "collected")));
+        check("dashboard: stored 195,440 L", "195,440 L".equals(text(dash, "stored")));
+        check("dashboard: consumed 2,305,400 L", "2,305,400 L".equals(text(dash, "consumed")));
+        check("dashboard: overflow 2,628,250 L", "2,628,250 L".equals(text(dash, "overflow")));
         int gauges = onEdt(() -> all(dash, Gauge.class).size());
-        check("dashboard: one water gauge per tank (4)", gauges == 4);
+        check("dashboard: one water gauge per tank (18)", gauges == 18);
+        check("dashboard planning: 7 below, 5 meeting, 5 with surplus", "7".equals(text(dash, "belowCount"))
+                && "5".equals(text(dash, "metCount")) && "5".equals(text(dash, "surplusCount")));
+        check("dashboard planning: demand 32,100 L, reserve 196,800 L, available 195,440 L",
+                "32,100 L".equals(text(dash, "demandTotal")) && "196,800 L".equals(text(dash, "reserveTotal"))
+                && "195,440 L".equals(text(dash, "availableTotal")));
+        check("dashboard planning: surplus 50,500 L, deficit 48,660 L", "50,500 L".equals(text(dash, "surplusTotal"))
+                && "48,660 L".equals(text(dash, "deficitTotal")));
+        String subtitle = onEdt(() -> ((JLabel) field(field(dash, "header"), "subtitleLabel")).getText());
+        check("dashboard shows the institution name (" + subtitle + ")", subtitle.startsWith("RNS Institute of Technology"));
+        String reserveTip = onEdt(() -> {
+            ReserveChart rc = (ReserveChart) field(dash, "reserveChart");
+            int y = rc.getPreferredSize().height - 8 - 17 * 40 + 20; // middle of the first row
+            return rc.getToolTipText(new MouseEvent(rc, MouseEvent.MOUSE_MOVED, 0, 0, 300, y, 0, false));
+        });
+        check("reserve chart: hovering the first row shows Boys' Hostel Block 1 figures",
+                reserveTip != null && reserveTip.contains("Boys' Hostel Block 1") && reserveTip.contains("Surplus"));
 
         TrendChart chart = onEdt(() -> all(dash, TrendChart.class).get(0));
         String tip = onEdt(() -> {
@@ -198,11 +216,11 @@ public class UiTests {
         check("chart: hovering the first month shows June 2026 figures",
                 tip != null && tip.contains("June 2026") && tip.contains("Rainfall"));
 
-        check("buildings table: 3 rows", rows("Buildings") == 3);
-        check("installations table: 4 rows", rows("Installations") == 4);
-        check("rainfall table: 10 rows", rows("Rainfall") == 10);
-        check("water usage table: 7 rows", rows("Water Usage") == 7);
-        check("storage history of tank #1: 5 rows", rows("Storage") == 5);
+        check("buildings table: 17 rows", rows("Buildings") == 17);
+        check("installations table: 18 rows", rows("Installations") == 18);
+        check("rainfall table: 340 rows", rows("Rainfall") == 340);
+        check("water usage table: 248 rows", rows("Water Usage") == 248);
+        check("storage history of tank #1 (Computer Science & IT Block): 34 rows", rows("Storage") == 34);
 
         int idWidth = onEdt(() -> table(screen("Buildings")).getColumnModel().getColumn(0).getWidth());
         check("ID column stays narrow (" + idWidth + " px)", idWidth <= 60);
@@ -211,8 +229,8 @@ public class UiTests {
             frame.showScreen("Storage");
             return ((JLabel) field(screen("Storage"), "percentLabel")).getText();
         });
-        check("storage: tank #1 shows '100.0% full' and the overflow warning",
-                storage.startsWith("100.0% full") && storage.contains("nearly full"));
+        check("storage: tank #1 shows '33.6% full' without the overflow warning (" + storage + ")",
+                storage.startsWith("33.6% full") && !storage.contains("nearly full"));
     }
 
     static void emptyFigures() throws Exception {
@@ -231,6 +249,18 @@ public class UiTests {
             return ((JLabel) field(screen("Rainfall"), "infoLabel")).getText();
         });
         check("empty rainfall screen: asks for an active installation", preview.startsWith("No active installation"));
+        PlanningPanel planning = (PlanningPanel) screen("Smart Water Planning");
+        onEdt(() -> { frame.showScreen("Smart Water Planning"); return null; });
+        check("empty planning screen: counts 0 · 0 · 0", "0 · 0 · 0".equals(text(planning, "counts")));
+        boolean noBuildings = onEdt(() -> all(planning, javax.swing.JTextArea.class).stream()
+                .anyMatch(t -> t.getText().startsWith("No buildings yet")));
+        check("empty planning screen: explains that there are no buildings", noBuildings);
+        InstitutionPanel inst = (InstitutionPanel) screen("Institution");
+        String note = onEdt(() -> {
+            frame.showScreen("Institution");
+            return ((JLabel) field(inst, "placeholderNote")).getText();
+        });
+        check("empty database: institution screen asks for the real details", note.contains("placeholder"));
     }
 
     static void reports() throws Exception {
@@ -263,7 +293,43 @@ public class UiTests {
             button(reports, "Clear dates").doClick();
             return table(reports).getRowCount();
         });
-        check("'Clear dates' shows all 6 months again", cleared == 6);
+        check("'Clear dates' shows all 7 months again", cleared == 7);
+
+        // the reserve report: building filter and CSV export
+        @SuppressWarnings("unchecked")
+        JComboBox<Object> building = onEdt(() -> (JComboBox<Object>) field(reports, "buildingCombo"));
+        boolean disabledBefore = onEdt(() -> !building.isEnabled());
+        int allRows = onEdt(() -> {
+            type.setSelectedItem(ReportService.Type.RESERVE_OPTIMISATION);
+            return table(reports).getRowCount();
+        });
+        check("reserve report: building filter only for this report; 17 buildings listed",
+                disabledBefore && onEdt(building::isEnabled) && allRows == 17);
+        int columns = onEdt(() -> table(reports).getColumnCount());
+        check("reserve report: 14 columns", columns == 14);
+        String summary = onEdt(() -> ((javax.swing.JTextArea) field(reports, "summaryText")).getText());
+        check("reserve report summary: institutional totals", summary.contains("Required reserve: 196,800.00 L")
+                && summary.contains("Surplus: 50,500.00 L") && summary.contains("Deficit: 48,660.00 L")
+                && summary.contains("Below reserve: 7, reserve met: 5, surplus: 5"));
+        String filtered1 = onEdt(() -> {
+            for (int i = 0; i < building.getItemCount(); i++) {
+                if (building.getItemAt(i).toString().equals("Central Library")) {
+                    building.setSelectedIndex(i);
+                }
+            }
+            JTable t = table(reports);
+            return t.getRowCount() + " " + t.getValueAt(0, 0) + " | " + t.getValueAt(0, 12);
+        });
+        check("reserve report filtered to Central Library (" + filtered1 + ")",
+                filtered1.equals("1 Central Library | Reserve achieved"));
+        layoutChecks("Reports", "'reserve report'");
+        java.io.File csv = new java.io.File("central-library-reserve.csv");
+        String saved = clickAndAnswer(() -> reports.exportTo(csv), "OK");
+        String content = java.nio.file.Files.readString(csv.toPath());
+        check("CSV export: confirmation and file content", saved.contains("Report saved as")
+                && content.contains("Building,Use,\"Daily requirement (manual, L)\"")
+                && content.contains("Central Library,Library,400,"));
+        onEdt(() -> { building.setSelectedIndex(0); type.setSelectedIndex(0); return null; });
     }
 
     // ---------------------------------------------------------------- user actions
@@ -280,50 +346,176 @@ public class UiTests {
             setText(panel, "nameField", "Sports Hall");
             setText(panel, "addressField", "East Gate");
             setText(panel, "roofField", "300");
+            setText(panel, "demandField", "-20");
             return null;
         });
         msg = clickAndAnswer(button(panel, "Add building"), "OK");
-        check("add building -> 'Building added.'", msg.contains("Building added."));
-        check("buildings table now has 4 rows", rows("Buildings") == 4);
+        check("negative daily requirement -> warning (" + msg + ")", msg.contains("cannot be negative"));
+        onEdt(() -> {
+            setText(panel, "demandField", "900");
+            setText(panel, "reserveField", "3");
+            ((JComboBox<?>) field(panel, "useCombo")).getEditor().setItem("Sports");
+            ((javax.swing.JCheckBox) field(panel, "sharingBox")).setSelected(true);
+            return null;
+        });
+        msg = clickAndAnswer(button(panel, "Add building"), "OK");
+        check("add building with demand -> 'Building added.'", msg.contains("Building added."));
+        check("buildings table now has 18 rows", rows("Buildings") == 18);
+        String sports = onEdt(() -> {
+            JTable t = table(panel);
+            for (int r = 0; r < t.getRowCount(); r++) {
+                if ("Sports Hall".equals(t.getValueAt(r, 1))) {
+                    return t.getValueAt(r, 2) + " | " + t.getValueAt(r, 4) + " | " + t.getValueAt(r, 5) + " | "
+                            + t.getValueAt(r, 6) + " | " + t.getValueAt(r, 7) + " | " + t.getValueAt(r, 8);
+                }
+            }
+            return "";
+        });
+        check("table shows use, requirement, reserve, required reserve, status, sharing (" + sports + ")",
+                sports.equals("Sports | 900.00 | 3 | 2,700.00 | No active storage | Yes"));
 
-        onEdt(() -> { table(panel).setRowSelectionInterval(3, 3); return null; });
+        int sportsRow = onEdt(() -> rowOf(table(panel), "Sports Hall"));
+        onEdt(() -> { table(panel).setRowSelectionInterval(sportsRow, sportsRow); return null; });
         String name = onEdt(() -> ((JTextField) field(panel, "nameField")).getText());
         check("selecting a row fills the form", "Sports Hall".equals(name));
 
         msg = clickAndAnswer(button(panel, "Delete selected"), "No");
         check("delete asks for confirmation (" + msg + ")", msg.contains("Delete building 'Sports Hall'?"));
         check("answering No keeps the building and the selection",
-                onEdt(() -> table(panel).getRowCount() == 4 && table(panel).getSelectedRow() == 3));
+                onEdt(() -> table(panel).getRowCount() == 18 && table(panel).getSelectedRow() == sportsRow));
         clickAndAnswer(button(panel, "Delete selected"), "Yes");
         String done = lastDialog.get();
-        check("answering Yes deletes it", rows("Buildings") == 3 && done.contains("Building deleted."));
+        check("answering Yes deletes it", rows("Buildings") == 17 && done.contains("Building deleted."));
+    }
+
+    /** The planning screen with the demo data. */
+    static void planningScreen() throws Exception {
+        PlanningPanel panel = (PlanningPanel) screen("Smart Water Planning");
+        onEdt(() -> { frame.showScreen("Smart Water Planning"); return null; });
+        check("planning: daily demand 32,100 L/day", "32,100 L/day".equals(text(panel, "demand")));
+        check("planning: reserve required 196,800 L", "196,800 L".equals(text(panel, "required")));
+        check("planning: water available 195,440 L", "195,440 L".equals(text(panel, "available")));
+        check("planning: surplus 50,500 L and deficit 48,660 L", "50,500 L".equals(text(panel, "surplus"))
+                && "48,660 L".equals(text(panel, "deficit")));
+        check("planning: 7 below · 5 met · 5 surplus", "7 · 5 · 5".equals(text(panel, "counts")));
+        List<String> labels = onEdt(() -> all(panel, JLabel.class).stream().map(JLabel::getText).toList());
+        check("planning: each status shown", labels.contains("BELOW RESERVE") && labels.contains("RESERVE ACHIEVED")
+                && labels.contains("SURPLUS AVAILABLE") && labels.contains("LOW STORAGE")
+                && labels.contains("LOW STORAGE  ·  CAPACITY SHORT") && labels.contains("BELOW RESERVE  ·  CAPACITY SHORT"));
+        check("planning: one entry per building (17), with the campus names",
+                labels.contains("Computer Science & IT Block") && labels.contains("Dr. R.N. Shetty Auditorium")
+                && labels.contains("Boys' Hostel Block 3") && labels.stream().filter(l -> l.equals("BELOW RESERVE")).count() == 4);
+        check("planning: opportunity marked as needing approval",
+                labels.contains("POTENTIAL OPPORTUNITY  ·  NEEDS HUMAN APPROVAL"));
+        List<String> texts = onEdt(() -> all(panel, javax.swing.JTextArea.class).stream()
+                .map(javax.swing.JTextArea::getText).toList());
+        check("planning: recommendations shown (below, surplus, low, achieved, capacity, review)",
+                texts.stream().anyMatch(t -> t.startsWith("Below the 7-day reserve by 5,600.00 L"))
+                && texts.stream().anyMatch(t -> t.startsWith("19,000.00 L above the reserve target"))
+                && texts.stream().anyMatch(t -> t.startsWith("Critically low: water for only 0.5 days"))
+                && texts.stream().anyMatch(t -> t.startsWith("Reserve achieved (10.5 days of water)"))
+                && texts.stream().anyMatch(t -> t.contains("exceeds the active tank capacity"))
+                && texts.stream().anyMatch(t -> t.contains("Review the configured requirement")));
+        long opportunities = onEdt(() -> all(panel, JLabel.class).stream()
+                .filter(l -> "POTENTIAL OPPORTUNITY  ·  NEEDS HUMAN APPROVAL".equals(l.getText())).count());
+        check("planning: 5 opportunities listed", opportunities == 5);
+        check("planning: Auditorium -> Boys' Hostel Block 2 opportunity", texts.stream().anyMatch(t ->
+                t.startsWith("Dr. R.N. Shetty Auditorium has 19,000.00 L above its reserve target, while Boys' Hostel Block 2")));
+        check("planning: notes for buildings without an arrangement", texts.stream().anyMatch(t ->
+                t.contains("no sharing arrangement is recorded for Boys' Hostel Block 3")));
+        boolean wrapped = onEdt(() -> all(panel, javax.swing.JTextArea.class).stream()
+                .allMatch(t -> t.getWidth() > 0 && t.getHeight() >= t.getPreferredSize().height - 1));
+        check("planning: every text block has room for all its lines", wrapped);
+
+        // the historical suggestion on the Buildings screen
+        BuildingPanel buildings = (BuildingPanel) screen("Buildings");
+        String suggestion = onEdt(() -> {
+            frame.showScreen("Buildings");
+            int r = rowOf(table(buildings), "Civil Engineering Block");
+            table(buildings).setRowSelectionInterval(r, r);
+            return ((JLabel) field(buildings, "suggestionLabel")).getText();
+        });
+        check("buildings: estimate from records offered (" + suggestion + ")",
+                suggestion.startsWith("Estimated from records: 1,730 L/day"));
+        String filled = onEdt(() -> {
+            button(buildings, "Use suggestion").doClick();
+            return ((JTextField) field(buildings, "demandField")).getText();
+        });
+        check("'Use suggestion' only fills the field", "1730".equals(filled));
+        String stored = onEdt(() -> {
+            frame.showScreen("Buildings"); // reload from the database without saving
+            return table(buildings).getValueAt(rowOf(table(buildings), "Civil Engineering Block"), 4).toString();
+        });
+        check("...and nothing is saved until the user saves (" + stored + ")", "1,800.00".equals(stored));
+        String lab = onEdt(() -> {
+            int r = rowOf(table(buildings), "MCA Department Building");
+            table(buildings).setRowSelectionInterval(r, r);
+            return ((JLabel) field(buildings, "suggestionLabel")).getText()
+                    + " visible=" + button(buildings, "Use suggestion").isVisible();
+        });
+        check("buildings: not enough data for the MCA Department Building, no button (" + lab + ")",
+                lab.startsWith("Estimate from records: not enough data") && lab.endsWith("visible=false"));
+    }
+
+    static void institutionActions() throws Exception {
+        InstitutionPanel panel = (InstitutionPanel) screen("Institution");
+        onEdt(() -> { frame.showScreen("Institution"); return null; });
+        check("institution form shows RNSIT", onEdt(() -> ((JTextField) field(panel, "nameField")).getText())
+                .equals("RNS Institute of Technology (RNSIT)"));
+        onEdt(() -> { setText(panel, "emailField", "nobody"); return null; });
+        String msg = clickAndAnswer(button(panel, "Save profile"), "OK");
+        check("invalid e-mail -> warning (" + msg + ")", msg.contains("not a valid address"));
+        onEdt(() -> {
+            setText(panel, "nameField", "Sunrise Public School");
+            setText(panel, "locationField", "Lake Road, Pune");
+            setText(panel, "emailField", "office@sunrise.example");
+            return null;
+        });
+        msg = clickAndAnswer(button(panel, "Save profile"), "OK");
+        check("institution saved -> confirmation", msg.contains("Institution profile saved."));
+        String planningSubtitle = onEdt(() -> {
+            frame.showScreen("Smart Water Planning");
+            return ((JLabel) field(field(screen("Smart Water Planning"), "header"), "subtitleLabel")).getText();
+        });
+        check("the new name appears on the planning screen", planningSubtitle.startsWith("Sunrise Public School"));
+        String reportSummary = onEdt(() -> {
+            frame.showScreen("Reports");
+            ReportsPanel r = (ReportsPanel) screen("Reports");
+            @SuppressWarnings("unchecked")
+            JComboBox<ReportService.Type> t = (JComboBox<ReportService.Type>) field(r, "typeCombo");
+            t.setSelectedItem(ReportService.Type.RESERVE_OPTIMISATION);
+            String text = ((javax.swing.JTextArea) field(r, "summaryText")).getText();
+            t.setSelectedIndex(0);
+            return text;
+        });
+        check("...and in the reserve report", reportSummary.startsWith("Sunrise Public School"));
     }
 
     static void rainfallAndUsageActions() throws Exception {
         RainfallPanel rain = (RainfallPanel) screen("Rainfall");
         onEdt(() -> { frame.showScreen("Rainfall"); return null; });
         String preview = onEdt(() -> {
-            selectTank(rain, "Library Building");
+            selectTank(rain, "Central Library");
             setText(rain, "rainfallField", "50");
             return ((JLabel) field(rain, "previewLabel")).getText();
         });
-        // 50 mm x 420 m2 x 0.80 = 16,800 L
-        check("rainfall preview while typing: 16,800.00 L (" + preview + ")", preview.contains("16,800.00 L"));
+        // 50 mm x 800 m2 x 0.85 = 34,000 L
+        check("rainfall preview while typing: 34,000.00 L (" + preview + ")", preview.contains("34,000.00 L"));
 
-        onEdt(() -> { setText(rain, "dateField", "2026-12-01"); return null; });
+        onEdt(() -> { setText(rain, "dateField", "2026-12-20"); return null; });
         String msg = clickAndAnswer(button(rain, "Record rainfall"), "OK");
         check("record rainfall -> summary with overflow", msg.contains("Rainfall recorded.") && msg.contains("Overflow"));
-        check("rainfall table now has 11 rows", rows("Rainfall") == 11);
+        check("rainfall table now has 341 rows", rows("Rainfall") == 341);
 
         WaterUsagePanel use = (WaterUsagePanel) screen("Water Usage");
         onEdt(() -> { frame.showScreen("Water Usage"); return null; });
         String available = onEdt(() -> {
-            selectTank(use, "Library Building");
+            selectTank(use, "Central Library");
             return ((JLabel) field(use, "availableLabel")).getText();
         });
         check("water available after the rain: 10,000.00 L (" + available + ")", "10,000.00 L".equals(available));
         onEdt(() -> {
-            setText(use, "dateField", "2026-12-02");
+            setText(use, "dateField", "2026-12-21");
             setText(use, "quantityField", "999999");
             return null;
         });
@@ -336,8 +528,17 @@ public class UiTests {
         check("water available updated to 8,500.00 L", "8,500.00 L".equals(after));
 
         onEdt(() -> { frame.showScreen("Dashboard"); return null; });
-        check("dashboard reflects the new records (consumed 31,200 L)",
-                "31,200 L".equals(text(screen("Dashboard"), "consumed")));
+        check("dashboard reflects the new records (consumed 2,306,900 L)",
+                "2,306,900 L".equals(text(screen("Dashboard"), "consumed")));
+        String libraryStatus = onEdt(() -> {
+            frame.showScreen("Smart Water Planning");
+            return field(screen("Smart Water Planning"), "service") instanceof com.rainwater.service.PlanningService p
+                    ? p.analyseInstitution().buildings().stream()
+                        .filter(r -> r.building().name().equals("Central Library")).findFirst().orElseThrow()
+                        .status().toString() : "";
+        });
+        // 8,500 L stored against a 4,000 L reserve: 4,500 L above it (more than 10 %), so now a surplus
+        check("planning follows the new records: Central Library now has a surplus", "Surplus available".equals(libraryStatus));
     }
 
     static void selectTank(Object panel, String building) {
@@ -359,7 +560,11 @@ public class UiTests {
      * button and any following ones with OK. Returns the text of the first dialog.
      */
     static String clickAndAnswer(JButton button, String answer) throws Exception {
-        SwingUtilities.invokeLater(button::doClick);
+        return clickAndAnswer((Runnable) button::doClick, answer);
+    }
+
+    static String clickAndAnswer(Runnable action, String answer) throws Exception {
+        SwingUtilities.invokeLater(action);
         String first = null;
         String reply = answer;
         while (true) {
@@ -427,6 +632,16 @@ public class UiTests {
             frame.showScreen(name);
             return table(screen(name)).getRowCount();
         });
+    }
+
+    /** The row of the table whose "Name" column (1) holds the given building. */
+    static int rowOf(JTable table, String name) {
+        for (int r = 0; r < table.getRowCount(); r++) {
+            if (name.equals(table.getValueAt(r, 1))) {
+                return r;
+            }
+        }
+        throw new IllegalStateException("no row for " + name);
     }
 
     static JTable table(Container c) {

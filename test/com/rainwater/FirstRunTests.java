@@ -111,11 +111,11 @@ public class FirstRunTests {
 
         // 3. Retry succeeds: all demo data present, marker set
         Outcome o = DemoDataSeeder.seedOnFirstRun(line -> { });
-        check("retry after failure seeds everything", o == Outcome.SEEDED && state().equals("3 4 10 17 7 1"));
+        check("retry after failure seeds everything", o == Outcome.SEEDED && state().equals("17 18 340 521 248 1"));
 
         // 4. Calling again does nothing
         Outcome again = DemoDataSeeder.seedOnFirstRun(line -> { });
-        check("second call: ALREADY_DONE, no duplicates", again == Outcome.ALREADY_DONE && state().equals("3 4 10 17 7 1"));
+        check("second call: ALREADY_DONE, no duplicates", again == Outcome.ALREADY_DONE && state().equals("17 18 340 521 248 1"));
 
         // 5. The user deletes everything: the demo data must NOT come back
         BuildingService bs = new BuildingService();

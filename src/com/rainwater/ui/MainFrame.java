@@ -35,21 +35,25 @@ public class MainFrame extends JFrame {
         setLayout(new BorderLayout());
 
         screens.put("Dashboard", new DashboardPanel());
+        screens.put("Smart Water Planning", new PlanningPanel());
         screens.put("Buildings", new BuildingPanel());
         screens.put("Installations", new InstallationPanel());
         screens.put("Rainfall", new RainfallPanel());
         screens.put("Storage", new StoragePanel());
         screens.put("Water Usage", new WaterUsagePanel());
         screens.put("Reports", new ReportsPanel());
+        screens.put("Institution", new InstitutionPanel());
 
         Map<String, Icons.Painter> icons = new LinkedHashMap<>();
         icons.put("Dashboard", Icons.DASHBOARD);
+        icons.put("Smart Water Planning", Icons.PLANNING);
         icons.put("Buildings", Icons.BUILDINGS);
         icons.put("Installations", Icons.INSTALLATIONS);
         icons.put("Rainfall", Icons.RAINFALL);
         icons.put("Storage", Icons.STORAGE);
         icons.put("Water Usage", Icons.WATER_USE);
         icons.put("Reports", Icons.REPORTS);
+        icons.put("Institution", Icons.INSTITUTION);
 
         Sidebar sidebar = new Sidebar();
         sidebar.add(new Brand());

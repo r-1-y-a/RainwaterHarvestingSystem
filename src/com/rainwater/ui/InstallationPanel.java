@@ -31,7 +31,7 @@ public class InstallationPanel extends RefreshablePanel {
             new String[]{Installation.ACTIVE, Installation.INACTIVE}), 140);
     private final DefaultTableModel model = UiUtil.tableModel("ID", "Building", "Tank capacity (L)",
             "Runoff coefficient", "Installed on", "Status");
-    private final JTable table = new JTable(model);
+    private final JTable table = new FitTable(model);
     private List<Installation> installations = new ArrayList<>();
 
     public InstallationPanel() {

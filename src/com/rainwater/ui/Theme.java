@@ -139,6 +139,10 @@ public final class Theme {
         UIManager.put("ComboBox.foreground", CHARCOAL);
         UIManager.put("ComboBox.selectionBackground", SAGE);
         UIManager.put("ComboBox.selectionForeground", CHARCOAL);
+        UIManager.put("ComboBox.disabledBackground", mix(PAPER, SAND, 0.25f));
+        UIManager.put("ComboBox.disabledForeground", MUTED);
+        UIManager.put("TextField.inactiveBackground", mix(PAPER, SAND, 0.25f));
+        UIManager.put("TextField.inactiveForeground", MUTED);
         UIManager.put("List.background", PAPER);
         UIManager.put("List.foreground", CHARCOAL);
         UIManager.put("List.selectionBackground", SAGE);

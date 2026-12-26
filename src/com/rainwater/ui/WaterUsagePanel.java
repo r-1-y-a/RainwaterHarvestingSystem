@@ -33,7 +33,7 @@ public class WaterUsagePanel extends RefreshablePanel {
     private final JTextField quantityField = Theme.field(10);
     private final JComboBox<String> purposeCombo = Theme.combo(new JComboBox<>(WaterUsageService.COMMON_PURPOSES), 220);
     private final DefaultTableModel model = UiUtil.tableModel("ID", "Date", "Installation", "Quantity (L)", "Purpose");
-    private final JTable table = new JTable(model);
+    private final JTable table = new FitTable(model);
 
     public WaterUsagePanel() {
         purposeCombo.setEditable(true); // the user may type any other purpose

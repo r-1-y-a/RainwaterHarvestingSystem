@@ -35,7 +35,7 @@ public class StoragePanel extends RefreshablePanel {
     private final JLabel percentLabel = Theme.label(" ", Theme.serif(Font.ITALIC, 14), Theme.MUTED);
     private final Gauge gauge = new Gauge();
     private final DefaultTableModel model = UiUtil.tableModel("ID", "Date", "Stored after change (L)", "What happened");
-    private final JTable table = new JTable(model);
+    private final JTable table = new FitTable(model);
 
     public StoragePanel() {
         JPanel chooser = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));

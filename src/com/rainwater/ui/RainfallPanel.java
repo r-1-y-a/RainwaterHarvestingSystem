@@ -41,7 +41,7 @@ public class RainfallPanel extends RefreshablePanel {
     private final JLabel infoLabel = UiUtil.hint(" ");
     private final DefaultTableModel model = UiUtil.tableModel("ID", "Date", "Installation", "Rainfall (mm)",
             "Est. collection (L)", "Added to tank (L)", "Overflow (L)");
-    private final JTable table = new JTable(model);
+    private final JTable table = new FitTable(model);
 
     public RainfallPanel() {
         JPanel form = UiUtil.newForm();

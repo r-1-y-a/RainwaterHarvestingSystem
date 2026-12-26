@@ -14,7 +14,8 @@ public class ReportService {
         MONTHLY_COLLECTION("Monthly rainwater collection", true),
         CONSUMPTION("Water consumption", true),
         OVERFLOW("Overflow", true),
-        TANK_UTILISATION("Tank utilisation (current)", false);
+        TANK_UTILISATION("Tank utilisation (current)", false),
+        RESERVE_OPTIMISATION("Building-wise Water Reserve & Optimisation", false);
 
         private final String label;
         private final boolean usesDates;
@@ -29,6 +30,11 @@ public class ReportService {
             return usesDates;
         }
 
+        /** True for reports that can be limited to one building. */
+        public boolean usesBuilding() {
+            return this == RESERVE_OPTIMISATION;
+        }
+
         @Override
         public String toString() {
             return label;
@@ -36,9 +42,21 @@ public class ReportService {
     }
 
     private final ReportDao reports = new ReportDao();
+    private final PlanningService planning = new PlanningService();
 
     /** fromText and toText are optional (empty = no limit). */
     public ReportTable run(Type type, String fromText, String toText) throws ServiceException {
+        return run(type, fromText, toText, null);
+    }
+
+    /**
+     * Like run(type, from, to); buildingId (may be null = all buildings) limits the reports that
+     * support a building filter.
+     */
+    public ReportTable run(Type type, String fromText, String toText, Integer buildingId) throws ServiceException {
+        if (type == Type.RESERVE_OPTIMISATION) {
+            return reserveReport(buildingId);
+        }
         LocalDate from = Validation.parseOptionalDate(fromText, "From date");
         LocalDate to = Validation.parseOptionalDate(toText, "To date");
         if (from != null && to != null && from.isAfter(to)) {
@@ -77,7 +95,57 @@ public class ReportService {
                         + Validation.format(stored) + " L  |  Overall utilisation: "
                         + String.format(java.util.Locale.US, "%.1f", percent) + " %"));
             }
+            case RESERVE_OPTIMISATION -> throw new IllegalStateException("handled by reserveReport()");
         });
+    }
+
+    /** Columns of the Building-wise Water Reserve & Optimisation report. */
+    public static final String[] RESERVE_COLUMNS = {"Building", "Use", "Daily requirement (manual, L)",
+            "Historical demand (estimated, L/day)", "Reserve period (days)", "Required reserve (L)",
+            "Current storage (L)", "Reserve coverage", "Surplus (L)", "Deficit (L)", "Tank capacity (L)",
+            "Tank utilisation", "Status", "Recommendation"};
+
+    private ReportTable reserveReport(Integer buildingId) throws ServiceException {
+        PlanningService.InstitutionPlan plan = planning.analyseInstitution();
+        List<PlanningService.BuildingReserve> selected = plan.buildings().stream()
+                .filter(r -> buildingId == null || r.building().id() == buildingId).toList();
+        List<Object[]> rows = new java.util.ArrayList<>();
+        for (PlanningService.BuildingReserve r : selected) {
+            PlanningService.HistoricalDemand h = r.inputs().history();
+            boolean configured = r.status() != PlanningService.Status.NOT_CONFIGURED;
+            rows.add(new Object[]{
+                    r.building().name(),
+                    r.building().demandContext(),
+                    configured ? (Object) r.inputs().dailyDemandLiters() : "Not configured",
+                    h != null && h.sufficient() ? (Object) h.litersPerDay() : "Insufficient data",
+                    r.inputs().reserveDays(),
+                    r.requiredReserveLiters(),
+                    r.storedLiters(),
+                    r.coverageDays() == null ? "Demand not configured" : PlanningService.days(r.coverageDays()),
+                    r.surplusLiters(),
+                    r.deficitLiters(),
+                    r.capacityLiters(),
+                    r.utilisationPercent() == null ? "No active tank"
+                            : String.format(java.util.Locale.US, "%.1f %%", r.utilisationPercent()),
+                    r.status().toString() + (r.capacityInsufficient()
+                            && r.status() != PlanningService.Status.NO_ACTIVE_STORAGE ? " (capacity short)" : ""),
+                    String.join(" ", r.recommendations())});
+        }
+        ReportTable table = new ReportTable(RESERVE_COLUMNS, rows, "");
+        if (rows.isEmpty()) {
+            return table.withSummary("No buildings registered yet.");
+        }
+        PlanningService.InstitutionPlan part = PlanningService.compare(plan.institution(), selected);
+        String scope = buildingId == null ? plan.institution().name() + ": " + selected.size() + " building"
+                + (selected.size() == 1 ? "" : "s") : selected.get(0).building().name();
+        return table.withSummary(scope + "  |  Daily demand: " + Validation.format(part.totalDailyDemandLiters())
+                + " L/day  |  Required reserve: " + Validation.format(part.totalRequiredReserveLiters())
+                + " L  |  Stored: " + Validation.format(part.totalStoredLiters())
+                + " L  |  Surplus: " + Validation.format(part.totalSurplusLiters())
+                + " L  |  Deficit: " + Validation.format(part.totalDeficitLiters())
+                + " L  |  Below reserve: " + part.belowReserve() + ", reserve met: " + part.reserveMet()
+                + ", surplus: " + part.withSurplus()
+                + (part.notConfigured() > 0 ? ", not configured: " + part.notConfigured() : ""));
     }
 
     private String summary(ReportTable table, String text) {

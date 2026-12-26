@@ -73,6 +73,22 @@ public final class Validation {
         return round2(number);
     }
 
+    /** A whole number from min to max, for example a number of days. */
+    public static int wholeNumber(String value, String field, int min, int max) throws ServiceException {
+        String text = value == null ? "" : value.trim();
+        if (text.isEmpty()) {
+            throw new ServiceException(field + " is required.");
+        }
+        if (!text.matches("-?\\d{1,9}")) {
+            throw new ServiceException(field + " must be a whole number, for example 7.");
+        }
+        int number = Integer.parseInt(text);
+        if (number < min || number > max) {
+            throw new ServiceException(field + " must be between " + min + " and " + max + ".");
+        }
+        return number;
+    }
+
     /** Parses a date written as yyyy-MM-dd, for example 2026-03-15. */
     public static LocalDate parseDate(String value, String field) throws ServiceException {
         String text = value == null ? "" : value.trim();
